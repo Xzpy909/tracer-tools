@@ -12,6 +12,7 @@ pub mod resample;
 pub mod run;
 pub mod thumb;
 pub use aom;
+pub use svtav1;
 pub use jpegli;
 
 use std::fmt;

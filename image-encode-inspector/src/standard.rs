@@ -60,6 +60,14 @@ pub fn list() -> Vec<Encoder> {
             choice("tune", "Tune", "iq", &[["iq", "IQ"], ["ssim", "SSIM"], ["psnr", "PSNR"]]),
             choice("depth", "Bit depth", "10", &[["8", "8-bit"], ["10", "10-bit"]]),
         ])),
+        // The defaults are its README's for still images: --tune 3 --crf 30 --preset 4 --avif 1 (quality 57 is CRF 30)
+        encoder("SVT-AV1-HDR", &image::svtav1::version(), "AVIF", json!([
+            quality(0, 57),
+            number("preset", "Preset", 0, 9, 4),
+            choice("chroma", "Chroma", "444", CHROMA),
+            choice("tune", "Tune", "iq", &[["iq", "IQ"], ["ms-ssim", "MS-SSIM"], ["ssim", "SSIM"], ["vq", "VQ"], ["psnr", "PSNR"]]),
+            choice("depth", "Bit depth", "10", &[["8", "8-bit"], ["10", "10-bit"]]),
+        ])),
         encoder("gif crate", "NeuQuant", "GIF", json!([number("speed", "Speed", 1, 30, 10)])),
     ]
 }
@@ -101,6 +109,18 @@ pub fn encode(id: &str, job: &Job) -> Result<Vec<u8>, Error> {
             let mut opts = opts.clone();
             opts["depth"] = json!(text("depth").parse::<u8>().unwrap_or(10));
             image::avif::encode_aom(image.data, image.w, image.h, image.c, &AvifOpts::from(Some(&opts))?, icc)
+        }
+        "SVT-AV1-HDR" => {
+            use image::svtav1::Tune;
+            let tune = match text("tune") {
+                "ms-ssim" => Tune::MsSsim,
+                "ssim" => Tune::Ssim,
+                "vq" => Tune::Vq,
+                "psnr" => Tune::Psnr,
+                _ => Tune::Iq,
+            };
+            let depth = text("depth").parse().unwrap_or(10);
+            image::avif::encode_svt(image.data, image.w, image.h, image.c, number("q", 57.0), number("preset", 4.0) as u8, tune, text("chroma") == "420", depth, icc)
         }
         "gif crate" => gif(job, number("speed", 10.0) as i32),
         _ => Err(failed(format!("no encoder {id:?}"))),

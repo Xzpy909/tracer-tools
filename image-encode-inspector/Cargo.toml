@@ -1,7 +1,7 @@
 # Image encode inspector. crates\ holds the image code taken from Fae (decoders, libaom, jpegli, libwebp);
 # tracers\ is a separate program on purpose (its own workspace): see README.md, "Trying a new encoder build".
 [workspace]
-members = ["crates/aom", "crates/jpegli", "crates/image"]
+members = ["crates/aom", "crates/svtav1", "crates/jpegli", "crates/image"]
 exclude = ["tracers"]
 
 [package]
@@ -21,7 +21,7 @@ path = "src/main.rs"
 default = ["app"]
 # the window; without it only the engine and examples/serve.rs are built (no WebView needed)
 app = ["dep:tauri", "dep:tauri-runtime", "dep:tauri-plugin-dialog", "dep:arboard", "dep:tauri-build", "tauri/custom-protocol"]
-# the assembly of libaom and mozjpeg (needs nasm): AVIF encodes several times faster
+# the assembly of libaom, SVT-AV1-HDR and mozjpeg (needs nasm): AVIF encodes several times faster
 simd = ["image/simd", "mozjpeg/nasm_simd"]
 
 [build-dependencies]

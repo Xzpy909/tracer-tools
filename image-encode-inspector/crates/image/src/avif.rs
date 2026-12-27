@@ -500,6 +500,33 @@ pub fn encode_aom(px: &[u8], w: usize, h: usize, c: usize, o: &crate::encode::Av
     mux_alpha(&color?, &alpha?, w as u32, h as u32, icc, (1, 13, 1, 1))
 }
 
+/// The UI's quality (0..100, 100 best) → SVT-AV1-HDR's CRF (70..0, which it takes in quarters).
+pub fn quality_to_crf(q: f64) -> f64 {
+    ((100.0 - q.clamp(0.0, 100.0)) * 0.7 * 4.0).round() / 4.0
+}
+
+/// AVIF through SVT-AV1-HDR: colour as `encode_aom` makes it. The library has no monochrome, so the alpha item is
+/// 4:2:0 with empty chroma, as libavif does it (lossless at alpha quality 100).
+#[allow(clippy::too_many_arguments)]
+pub fn encode_svt(px: &[u8], w: usize, h: usize, c: usize, q: f64, preset: u8, tune: svtav1::Tune, i420: bool, depth: u8, icc: Option<&[u8]>) -> Result<Vec<u8>, Error> {
+    let base = svtav1::Params { width: w as u32, height: h as u32, depth, i420, crf: quality_to_crf(q), lossless: false, preset, tune, color: true };
+    let [y, u, v] = rgb_to_yuv(px, c, w, h, depth, i420);
+    let color = svtav1::encode(&base, [&y, &u, &v]).map_err(bad)?;
+    let layout = parse_seq_header(split_obus(&color)?.iter().find(|(t, _)| *t == 1).ok_or_else(|| bad("no sequence header in AV1 stream"))?.1)?;
+    if (layout.sx == 1 && layout.sy == 1) != i420 || layout.depth != depth {
+        return Err(bad("SVT-AV1-HDR wrote another chroma format or bit depth than asked for"));
+    }
+    if c != 4 {
+        return mux(&color, w as u32, h as u32, icc, (1, 13, 1, 1));
+    }
+    let aq = auto_alpha_quality(q.round() as i64);
+    let a: Vec<u16> = px.chunks_exact(4).map(|p| if depth > 8 { ((p[3] as u16) << 2) | (p[3] as u16 >> 6) } else { p[3] as u16 }).collect();
+    let none = vec![1u16 << (depth - 1); w.div_ceil(2) * h.div_ceil(2)];
+    let ap = svtav1::Params { i420: true, crf: quality_to_crf(aq as f64), lossless: aq >= 100, color: false, ..base };
+    let alpha = svtav1::encode(&ap, [&a, &none, &none]).map_err(bad)?;
+    mux_alpha(&color, &alpha, w as u32, h as u32, icc, (1, 13, 1, 1))
+}
+
 /// av1C of a stream: its 4 config bytes + the sequence header OBU; and the item data (no TD / padding).
 fn av1c_and_item(stream: &[u8]) -> Result<(Vec<u8>, Vec<u8>, SeqHeader), Error> {
     let obus = split_obus(stream)?;

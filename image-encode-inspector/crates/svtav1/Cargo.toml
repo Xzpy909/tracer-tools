@@ -1,0 +1,15 @@
+[package]
+name = "svt-av1-hdr"
+version = "1.0.0"
+edition = "2021"
+description = "SVT-AV1-HDR for still images: built from its release source (CMake) and linked statically"
+links = "SvtAv1Enc"
+build = "build.rs"
+
+[features]
+# the assembly (needs nasm when building). Without it only the C code is built: the same kind of output, much slower.
+asm = []
+
+[build-dependencies]
+cmake = "0.1.54"
+cc = "1"

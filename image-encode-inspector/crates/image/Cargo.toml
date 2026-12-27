@@ -5,12 +5,13 @@ edition = "2021"
 description = "Fae's image code: decoders, thumbnails, and the libwebp / jpegli / libaom / PNG writers"
 
 [features]
-simd = ["aom/asm"]
+simd = ["aom/asm", "svtav1/asm"]
 
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
 jpegli = { package = "fae-jpegli", path = "../jpegli" }
 aom = { package = "fae-aom", path = "../aom" }
+svtav1 = { package = "svt-av1-hdr", path = "../svtav1" }
 png = "0.18"
 gif = "0.14"
 image-webp = "0.2"

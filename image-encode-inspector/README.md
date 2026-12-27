@@ -9,7 +9,7 @@ no editing. The look, the decoders and the bindings for libaom, jpegli and libwe
 | WEBP | webp-tracer | libwebp |
 | PNG | png-tracer | zlib level 9 (Fae's PNG writer), oxipng |
 | JPEG | jpeg-tracer | jpegli, mozjpeg |
-| AVIF | av1-tracer | aom |
+| AVIF | av1-tracer | aom, SVT-AV1-HDR |
 | GIF | gif-tracer | the `gif` crate (NeuQuant) |
 
 heic-tracer has no encoder yet, so it isn't here.
@@ -26,10 +26,19 @@ put a standard encoder on A and the tracer on B. Each side can also have any oth
 - Hold **A** or **B** to see one side alone, **\\** for the original. **X** swaps the sides. **0** fits the image, **1** shows
   its actual pixels, and the arrow keys change the image.
 
+### SVT-AV1-HDR
+
+Version 4.3.2 of [SVT-AV1-HDR](https://github.com/juliobbv-p/svt-av1-hdr), built from its source. It starts with what its README
+recommends for still images, `--tune 3 --crf 30 --preset 4 --avif 1` (tune IQ, presets 2 to 6), with 4:4:4 and 10 bits.
+
+- Quality 0 to 100 is CRF 70 to 0, so 57 is CRF 30. The number means something else than aom's: use **Match size**.
+- Tune IQ was made with SSIMULACRA 2, so that score favors it. MS-SSIM, SSIM, VQ and PSNR are there to compare.
+- An image needs at least 16 x 16 pixels (this version crashes on tiny ones), and at most 16384 x 8704.
+
 ### What the numbers mean
 
 - Encodes run one at a time. The time is that of the encoder alone, without starting it or reading the image. Some
-  encoders use several threads (aom, oxipng, png-tracer `Best`), the others one.
+  encoders use several threads (aom, SVT-AV1-HDR, oxipng, png-tracer `Best`), the others one.
 - Both files are opened with the same decoder: jpegli, image-webp, rav1d, png or gif. None of them is a tracer, so a
   file that only the tracers can read shows up as an error.
 - SSIMULACRA 2: 100 is identical, 90 is hard to tell from the original, 70 is good. Transparent images are scored on white.

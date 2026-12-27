@@ -1747,6 +1747,7 @@ dependencies = [
  "rav1d",
  "rayon",
  "serde_json",
+ "svt-av1-hdr",
  "tiff",
  "zune-heic",
 ]
@@ -3479,6 +3480,14 @@ dependencies = [
  "quote",
  "rustversion",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "svt-av1-hdr"
+version = "1.0.0"
+dependencies = [
+ "cc",
+ "cmake",
 ]
 
 [[package]]
