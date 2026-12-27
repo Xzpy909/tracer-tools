@@ -14,6 +14,19 @@ no editing. The look, the decoders and the bindings for libaom, jpegli and libwe
 
 heic-tracer has no encoder yet, so it isn't here.
 
+## Download
+
+Get the zip from [Releases](https://github.com/Xzpy909/tracer-tools/releases), unpack all of it into a folder of its own and
+start `EncodeInspector.exe`. There is nothing to install and it doesn't update itself. This is a first version for trying out.
+
+- It needs 64-bit Windows 10 or 11, and a processor with SSE4.2 (about 2009 or newer). The page is shown with Microsoft's
+  WebView2, which Windows 11 has. If no window opens on Windows 10, install the
+  [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+- The program isn't signed, so Windows may say that it protected your PC from an unknown publisher. **More info › Run anyway**
+  starts it. If you would rather not, build it yourself, see [Building](#building).
+- Settings are saved next to the program, so the folder must be one that you can write to, not `Program Files`.
+- **Tracers › Rebuild** needs [Rust](https://rustup.rs) with the MSVC build tools. Everything else works without it.
+
 ## Using it
 
 Start `EncodeInspector.exe` and drop images or folders on it, or paste one with Ctrl+V. The format buttons at the bottom
@@ -78,3 +91,5 @@ cargo run --release --no-default-features --features simd --example score -- lib
 ```
 
 `--debug` opens the web inspector.
+
+`python package.py 0.1.0` makes the zip for a release out of what `build.bat` built.
