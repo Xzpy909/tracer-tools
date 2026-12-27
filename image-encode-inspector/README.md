@@ -93,3 +93,9 @@ cargo run --release --no-default-features --features simd --example score -- lib
 `--debug` opens the web inspector.
 
 `python package.py 0.1.0` makes the zip for a release out of what `build.bat` built.
+
+## License
+
+[MIT](../LICENSE). The programs contain other people's work under its own licenses, among them libaom, SVT-AV1-HDR, jpegli,
+mozjpeg and libwebp. The zip has all of them in `THIRD-PARTY-LICENSES.txt`. This software is based in part on the work of the
+Independent JPEG Group.
