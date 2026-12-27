@@ -1,0 +1,12 @@
+# For this program and for the tracers (Cargo also reads the config of the folder above): processors since about
+# 2009 (SSE4.2), as Fae. With MSVC the C runtime is linked in, so the .exe needs no Visual C++ redistributable.
+[build]
+rustflags = ["-C", "target-cpu=x86-64-v2"]
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-cpu=x86-64-v2", "-C", "target-feature=+crt-static"]
+
+# mozjpeg counts bits with __builtin_ctzl, which looks at only 32 of the 64 bits when gcc builds for Windows.
+# MSVC builds don't use it.
+[env]
+CFLAGS_x86_64_pc_windows_gnu = "-D__builtin_ctzl=__builtin_ctzll"

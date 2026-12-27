@@ -1,0 +1,6 @@
+target/
+encoders/
+settings.json
+gen/
+*.exe
+WebView2Loader.dll
