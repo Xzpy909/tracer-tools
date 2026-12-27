@@ -405,7 +405,9 @@ mod tests {
                     let (_, _, out) = engine.encode(&r).unwrap_or_else(|x| panic!("{} {opts}: {x}", e.id));
                     let lossless = e.format == "PNG" || opts["mode"] == "lossless";
                     let score = engine.score(&r).unwrap();
-                    assert_eq!(score.psnr.is_none(), lossless, "{} {opts}: {score:?}", e.id);
+                    // at quality 100 an encoder may lose nothing: av1-tracer does since 0ea06fe
+                    let may_be = lossless || opts["q"] == 100;
+                    assert!(if score.psnr.is_none() { may_be } else { !lossless }, "{} {opts}: {score:?}", e.id);
                     let worst = [("q", "min"), ("d", "max")].iter().any(|(k, end)| e.params.as_array().unwrap().iter().any(|p| p["key"] == *k && opts[*k] == p[*end]));
                     assert!(worst || score.psnr.is_none_or(|p| p > 24.0), "{} {opts}: {score:?}", e.id);
                     if e.format != "JPEG" && path.contains(".4.") {
