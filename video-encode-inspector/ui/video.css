@@ -1,0 +1,58 @@
+/* What the video inspector adds to the image inspector's style.css, with the same tokens and controls. */
+#app { grid-template: 46px minmax(0, 1fr) 176px 28px / 230px minmax(0, 1fr) 380px; grid-template-areas: "top top top" "side view panel" "side time panel" "status status status"; }
+
+/* ---------- the clip and its regions ---------- */
+#clipCard { margin: 0 8px 4px; padding: 5px; display: flex; gap: 9px; align-items: center; border-radius: 9px; background: var(--card); border: 1px solid var(--line); text-align: left; }
+#clipCard:hover, #clipCard.on { background: var(--card2); border-color: #6b6b72; }
+#clipCard img { width: 54px; height: 38px; object-fit: cover; border-radius: 5px; }
+.two { flex: 1; min-width: 0; font-size: 12px; line-height: 17px; }
+.two > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.two .muted { font-size: 11.5px; }
+#fileList li { width: 100%; }
+#fileList li.fault { box-shadow: inset 2px 0 0 var(--red); }
+#fileList li.hidden-fault { opacity: .5; }
+
+/* ---------- time ---------- */
+#time { grid-area: time; background: var(--panel); border-top: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; }
+.time-head { display: flex; align-items: center; gap: 10px; padding: 7px 12px 5px; flex: none; }
+.time-head .square { height: 28px; }
+.time-head .seg button { padding: 3px 8px; }
+#clock { min-width: 178px; }
+.key { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.key::before { content: ""; width: 14px; height: 2px; background: var(--c); }
+#chart { flex: 1; min-height: 0; margin: 0 12px 8px; position: relative; cursor: pointer; touch-action: none; }
+#chart svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#chart text { font: 10px var(--mono); fill: var(--muted); }
+#trim { flex: 1; min-height: 0; margin: 4px 12px 12px; position: relative; display: flex; border-radius: 6px; overflow: hidden; background: var(--view); touch-action: none; }
+#trim img { flex: 1; min-width: 0; height: 100%; object-fit: cover; pointer-events: none; }
+#trim .out { position: absolute; top: 0; bottom: 0; background: rgba(22, 22, 24, .78); pointer-events: none; }
+#trim .edge { position: absolute; top: 0; bottom: 0; width: 10px; margin-left: -5px; background: var(--accent); border-radius: 3px; cursor: ew-resize; padding: 0; border: none; }
+
+/* ---------- the panel ---------- */
+#rivals { flex: 1; }
+#rivals button { padding: 6px 4px; font-weight: 500; }
+#verdict .seg { margin-top: 4px; }
+#verdict { flex: none; margin: 0; padding: 10px 12px; border-top: 1px solid var(--line); }
+#verdict .why .muted { display: block; font-size: 11.5px; line-height: 15px; margin-bottom: 4px; }
+#verdict .seg button { padding: 4px; }
+#verdict .why { font-size: 12.5px; }
+#verdict .why b { font-weight: 600; }
+#verdict input { width: 100%; margin-top: 8px; }
+#verdict h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+#pop2 .source-row { grid-template-columns: 92px minmax(0, 1fr) 84px; }
+#mode { flex: 1; }
+#mode button { padding: 5px 4px; }
+.param input[type=text] { width: 100%; font: 12px var(--mono); }
+#versusText .off { color: var(--red); }
+#keys { display: flex; gap: 14px; }
+#pop2 { width: 440px; }
+#pop2 .keep-row { align-items: center; }
+#pop2 #buildList { overflow-wrap: anywhere; }
+.source-row .missing { color: var(--red); }
+#encodeBtn { flex: 1; height: 42px; font-size: 14px; white-space: nowrap; }
+#headTrim label { color: var(--muted); font-size: 12px; }
+#headTrim input { width: 92px; margin-left: 6px; color: var(--text); }
+#chart .none { position: absolute; inset: 0; display: grid; place-content: center; color: var(--muted); }
+#clipCard[hidden] + .side-head { padding-top: 0; }
+#mpvBtn { white-space: nowrap; }
+#clock { white-space: nowrap; }

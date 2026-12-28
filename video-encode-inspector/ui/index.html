@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Video Encode Inspector</title>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="video.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="tb-left">
+      <img class="logo" src="logo.svg" alt="">
+      <button id="openVideo" class="ghost" title="Open a video (Ctrl+O)">Open video</button>
+      <span class="sep"></span>
+      <span id="fileName">No video</span>
+      <span id="fileInfo" class="muted mono"></span>
+    </div>
+    <div class="tb-center">
+      <div class="seg">
+        <button id="zoomFit" title="Fit (0)">Fit</button>
+        <button id="zoom100" title="Actual pixels (1)">100%</button>
+        <span id="zoomLabel" class="mono">–</span>
+      </div>
+    </div>
+    <div class="tb-right">
+      <button id="encodersBtn" class="ghost" title="Rebuild av1-tracer, keep a build, or change the other programs">Encoders</button>
+    </div>
+    <div id="pop2" class="pop" hidden>
+      <h2>av1-tracer</h2>
+      <p class="muted">A branch, a commit, or a folder on this computer.</p>
+      <div class="source-row"><span>av1-tracer</span><input id="tracerSource" type="text" spellcheck="false" aria-label="Source of av1-tracer"><span id="tracerVersion" class="mono"></span></div>
+      <button id="rebuildBtn" class="primary">Rebuild</button>
+      <p id="buildMsg" class="msg" hidden></p>
+      <h2>Kept builds</h2>
+      <p class="muted">Keep the current build under a name, rebuild, and compare the two.</p>
+      <div class="keep-row"><input id="keepName" type="text" placeholder="Name, for example before-rdo" maxlength="40" aria-label="Name of the build"><button id="keepBtn">Keep</button></div>
+      <h2>aom and SVT-AV1</h2>
+      <p class="muted">Copy aomenc.exe and SvtAv1EncApp.exe into the encoders folder. To compare versions, add more with a name behind it, such as aomenc-3.13.exe.</p>
+      <div id="buildList" class="mono"></div>
+      <button id="encodersFolder" class="link">Open the encoders folder</button>
+      <h2>Other programs</h2>
+      <div id="programs"></div>
+      <h2>Clips and encodes</h2>
+      <div class="keep-row"><span id="space" class="muted grow"></span><button id="clearWork" title="Deletes every clip and encode but those of the open clip">Delete old ones</button></div>
+    </div>
+  </header>
+
+  <aside id="sidebar">
+    <div class="side-head">Clip</div>
+    <button id="clipCard" title="Change the clip" hidden><img id="clipThumb" alt=""><span class="two"><span id="clipText" class="mono"></span><span class="muted">Change the clip</span></span></button>
+    <div class="side-head">Problem regions <b id="count">0</b></div>
+    <ul id="fileList"></ul>
+    <section id="verdict" hidden></section>
+    <div class="side-foot"><button id="addRegion" class="ghost" title="Add the current frame to the list (M)">Add region</button><button id="exportBtn" class="ghost">Export list</button></div>
+  </aside>
+
+  <main id="viewport">
+    <canvas id="view"></canvas>
+    <div id="split" hidden>
+      <div id="splitLine"><div id="splitHandle" title="Drag to compare, double-click to centre"><svg viewBox="0 0 24 24"><path d="m9 7-5 5 5 5"/><path d="m15 7 5 5-5 5"/></svg></div></div>
+    </div>
+    <div id="labelA" class="view-label" hidden></div>
+    <div id="labelB" class="view-label" hidden></div>
+    <div id="empty">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5"/></svg>
+      <div class="big">Drop a video here</div>
+      <div class="muted">or open one with Ctrl+O</div>
+    </div>
+  </main>
+
+  <section id="time" aria-label="Time">
+    <div class="time-head" id="headScores">
+      <button id="prevBtn" class="square" title="Previous region (P)" aria-label="Previous region"><svg viewBox="0 0 24 24"><path d="M6 5v14"/><path d="m18 6-8 6 8 6"/></svg></button>
+      <button id="playBtn" class="square" title="Play this region in a loop (Space)" aria-label="Play this region in a loop"><svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></svg></button>
+      <button id="nextBtn" class="square" title="Next region (N)" aria-label="Next region"><svg viewBox="0 0 24 24"><path d="M18 5v14"/><path d="m6 6 8 6-8 6"/></svg></button>
+      <span id="clock" class="mono"></span>
+      <button id="mpvBtn" class="ghost" title="Play this region with A and B next to each other in mpv">Open in mpv</button>
+      <span class="grow"></span>
+      <span id="keys"></span>
+      <div class="seg" id="metric"><button data-v="ssimu2" class="on">SSIMULACRA 2</button><button data-v="butter" title="Lower is better, so the axis is turned around">Butteraugli</button></div>
+    </div>
+    <div id="chart"></div>
+    <div class="time-head" id="headTrim" hidden>
+      <label>From <input id="trimFrom" type="text" class="mono" aria-label="Start of the clip"></label><label>To <input id="trimTo" type="text" class="mono" aria-label="End of the clip"></label><span class="mono muted" id="trimText"></span><span class="grow"></span>
+      <button id="asIs" title="Compare the whole video, without making a clip">Use as is</button>
+      <button id="makeClip" class="primary">Make clip</button>
+    </div>
+    <div id="trim" hidden></div>
+  </section>
+
+  <aside id="panel">
+    <div class="scroll">
+      <section class="card" id="sideA"></section>
+      <div id="versus"><button id="swapBtn" title="Swap A and B (X)" aria-label="Swap A and B"><svg viewBox="0 0 24 24"><path d="m7 4-3 3 3 3"/><path d="M4 7h13"/><path d="m17 14 3 3-3 3"/><path d="M20 17H7"/></svg></button><span id="versusText" class="mono"></span></div>
+      <section class="card" id="sideB"></section>
+    </div>
+    <div id="export">
+      <div class="progress" hidden><i></i></div>
+      <div class="row">
+        <button id="splitBtn" class="square" title="Split view: A | B. Off: one at a time (Tab switches)" aria-label="Split view"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/></svg></button>
+        <div class="seg" id="rivals" title="Put this encoder on A and av1-tracer on B"></div>
+      </div>
+      <div class="row">
+        <div class="seg" id="mode"><button data-v="size" title="Find the quality at which aom and SVT-AV1 have the size of av1-tracer's file">Match size</button><button data-v="score" title="Find the quality at which aom and SVT-AV1 have the score of av1-tracer">Match score</button><button data-v="set" title="Encode with the settings as they are">As set</button></div>
+      </div>
+      <div class="row">
+        <button id="encodeBtn" class="primary" title="Encode the clip with every encoder, score it, and find the regions">Encode <kbd>Ctrl+Enter</kbd></button>
+      </div>
+    </div>
+  </aside>
+
+  <footer id="statusbar">
+    <span id="pixel" class="mono"></span>
+    <span id="note" class="muted"></span>
+    <span class="grow"></span>
+    <span class="muted">Hold <kbd>A</kbd> or <kbd>B</kbd> to see one side, <kbd>\</kbd> for the original</span>
+  </footer>
+</div>
+<div id="toast" role="status"></div>
+<script src="bridge.js"></script>
+<script src="view.js"></script>
+<script src="video.js"></script>
+</body>
+</html>

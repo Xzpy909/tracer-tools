@@ -1,0 +1,7 @@
+work/
+build/
+encoders/
+.venv/
+settings.json
+__pycache__/
+*.exe
