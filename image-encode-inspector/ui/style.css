@@ -150,6 +150,7 @@ body.frameless:not(.maximized) .win-edge { display: block; }
 .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .letter { font-size: 16px; font-weight: 700; width: 14px; }
 .card-head select { flex: 1; font-weight: 600; padding: 6px 8px; }
+.card .note { margin: 0 0 10px; font-size: 11.5px; line-height: 1.4; color: var(--muted); }
 .version { color: var(--muted); font-size: 11px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .param { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 34px; }
 .param.number { grid-template-columns: 92px minmax(0, 1fr) 58px; }

@@ -31,6 +31,7 @@ pub fn list() -> Vec<Encoder> {
         version: version.into(),
         format: format.into(),
         params,
+        note: String::new(),
         origin: Origin::Standard,
         stamp: String::new(),
     };

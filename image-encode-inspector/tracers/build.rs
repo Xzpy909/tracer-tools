@@ -7,7 +7,7 @@ fn main() {
     println!("cargo:rerun-if-changed=Cargo.toml");
     let lock = std::fs::read_to_string("Cargo.lock").unwrap_or_default();
     let manifest = std::fs::read_to_string("Cargo.toml").unwrap_or_default();
-    for name in ["webp", "jpeg", "png", "av1", "gif"] {
+    for name in ["webp", "jpeg", "png", "av1", "av2", "gif"] {
         let krate = format!("{name}-tracer");
         // a local folder:  webp-tracer = { path = '…' }
         let local = manifest.lines().find_map(|l| l.strip_prefix(&format!("{krate} = {{ path = '"))?.split('\'').next());

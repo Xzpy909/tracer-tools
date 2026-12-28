@@ -41,6 +41,7 @@ const Sides = (() => {
     side.box.replaceChildren(
       element('div', { className: 'card-head' }, element('span', { className: 'letter', textContent: slot.toUpperCase() }), select,
         version ? element('span', { className: 'version mono', textContent: version, title: version }) : null),
+      current && current.note ? element('p', { className: 'note', textContent: current.note }) : '',
       ...(current ? current.params.filter(p => shown(side, p)).map(p => control(side, p)) : []),
       side.out = element('div', { className: 'result' }),
       side.match = element('div', { className: 'match' }));

@@ -9,7 +9,7 @@ no editing. The look, the decoders and the bindings for libaom, jpegli and libwe
 | WEBP | webp-tracer | libwebp |
 | PNG | png-tracer | zlib level 9 (Fae's PNG writer), oxipng |
 | JPEG | jpeg-tracer | jpegli, mozjpeg |
-| AVIF | av1-tracer | aom, SVT-AV1-HDR |
+| AVIF | av1-tracer, av2-tracer (experimental) | aom, SVT-AV1-HDR |
 | GIF | gif-tracer | the `gif` crate (NeuQuant) |
 
 heic-tracer has no encoder yet, so it isn't here.
@@ -48,12 +48,22 @@ recommends for still images, `--tune 3 --crf 30 --preset 4 --avif 1` (tune IQ, p
 - Tune IQ was made with SSIMULACRA 2, so that score favors it. MS-SSIM, SSIM, VQ and PSNR are there to compare.
 - An image needs at least 16 x 16 pixels (this version crashes on tiny ones), and at most 16384 x 8704.
 
+### av2-tracer (experimental)
+
+[av2-tracer](https://github.com/Xzpy909/av2-tracer) writes AVIF files with AV2, the successor of AV1. How such files look isn't
+standardized yet, so most programs can't open them, and later versions of the inspector may not either. Keep the originals.
+
+- The encoder is new and knows few of AV2's tools so far. Its sizes say nothing yet about what AV2 can do.
+- The files are opened with av2-tracer's own decoder, because the usual ones can't read AV2. The colors are converted by the
+  same code as those of the other AVIF files. The decoder is a fixed version (`crates\image\Cargo.toml`): **Rebuild** changes
+  only the encoder.
+
 ### What the numbers mean
 
 - Encodes run one at a time. The time is that of the encoder alone, without starting it or reading the image. Some
   encoders use several threads (aom, SVT-AV1-HDR, oxipng, png-tracer `Best`), the others one.
 - Both files are opened with the same decoder: jpegli, image-webp, rav1d, png or gif. None of them is a tracer, so a
-  file that only the tracers can read shows up as an error.
+  file that only the tracers can read shows up as an error. The exception is AV2, see above.
 - SSIMULACRA 2: 100 is identical, 90 is hard to tell from the original, 70 is good. Transparent images are scored on white.
 - With [Vship](https://codeberg.org/Line-fr/Vship) 5, the graphics card computes SSIMULACRA 2, and also Butteraugli (3-norm at
   203 nits, 0 is identical, lower is better) and CVVDP (Full HD display, 10 is identical). The inspector looks for

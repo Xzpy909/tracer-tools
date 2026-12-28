@@ -6,7 +6,7 @@
 //!   raw modes do; **16-bit grey is scaled the same way** — Pillow clipped it, so such files opened white);
 //! - WebP: image-webp; GIF: the first frame; TIFF, BMP, PNM, TGA: the image crate; ICO: the largest entry;
 //! - JPEG XL: jxl-oxide; HEIC / HEIF: zune-heic, heic-rs for 10-bit (heif.rs);
-//! - AVIF: rav1d (avifdec.rs).
+//! - AVIF: rav1d, av2-tracer when it holds AV2 (avifdec.rs).
 
 use crate::{heif, Error, ErrorKind};
 

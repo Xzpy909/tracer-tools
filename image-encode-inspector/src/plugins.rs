@@ -62,6 +62,7 @@ pub fn list(program: &Path, stamp: &str) -> Result<Vec<Encoder>, Error> {
                 version: text("version").unwrap_or_default(),
                 format: text("format")?,
                 params: e["params"].clone(),
+                note: text("note").unwrap_or_default(),
                 origin: Origin::Program(program.to_path_buf()),
                 stamp: stamp.to_string(),
             })

@@ -7,7 +7,7 @@ use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
-pub const NAMES: [&str; 5] = ["webp-tracer", "jpeg-tracer", "png-tracer", "av1-tracer", "gif-tracer"];
+pub const NAMES: [&str; 6] = ["webp-tracer", "jpeg-tracer", "png-tracer", "av1-tracer", "av2-tracer", "gif-tracer"];
 const GITHUB: &str = "https://github.com/Xzpy909/";
 
 /// Where a tracer comes from, as one text: a branch ("main"), a commit ("5b92098") or a folder ("D:\…").

@@ -175,6 +175,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
+name = "av2-tracer"
+version = "0.1.0"
+source = "git+https://github.com/Xzpy909/av2-tracer?rev=9e05dd8#9e05dd8d6f815c7d5c0d52da5aab369a4c1e43f5"
+
+[[package]]
 name = "base64"
 version = "0.21.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1733,6 +1738,7 @@ dependencies = [
 name = "inspector-image"
 version = "1.0.0"
 dependencies = [
+ "av2-tracer",
  "fae-aom",
  "fae-jpegli",
  "gif",

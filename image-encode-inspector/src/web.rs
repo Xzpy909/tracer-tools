@@ -142,7 +142,7 @@ impl App {
                 let (list, problems) = self.engine.encoders();
                 let list: Vec<Value> = list
                     .iter()
-                    .map(|e| json!({"id": e.id, "name": e.name, "version": e.version, "format": e.format, "params": e.params, "standard": e.origin == crate::Origin::Standard}))
+                    .map(|e| json!({"id": e.id, "name": e.name, "version": e.version, "format": e.format, "params": e.params, "note": e.note, "standard": e.origin == crate::Origin::Standard}))
                     .collect();
                 json!({"list": list, "problems": problems, "stamp": self.engine.encoders_stamp()})
             }

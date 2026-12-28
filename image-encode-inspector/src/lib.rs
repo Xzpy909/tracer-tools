@@ -36,6 +36,8 @@ pub struct Encoder {
     /// `number`) or `options` (type `choice`: `[[value, label], …]`). `when`: shown only while another setting
     /// has this value. The setting `q` is the quality: higher is better, and "match" searches it.
     pub params: Value,
+    /// what to know before using it, or empty
+    pub note: String,
     pub origin: Origin,
     /// changes when the program was built again, so older results no longer count
     pub stamp: String,

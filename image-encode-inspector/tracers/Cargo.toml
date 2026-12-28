@@ -1,6 +1,6 @@
 # The *-tracer encoders as one small program the inspector starts for each encode (src/main.rs says how they
 # talk). Its own workspace: building it takes seconds, and the inspector picks the new program up while running.
-# The inspector's Tracers menu builds it and writes the five *-tracer lines: a branch, a commit or a local folder.
+# The inspector's Tracers menu builds it and writes the six *-tracer lines: a branch, a commit or a local folder.
 [workspace]
 
 [package]
@@ -14,6 +14,7 @@ webp-tracer = { git = "https://github.com/Xzpy909/webp-tracer", branch = "main" 
 jpeg-tracer = { git = "https://github.com/Xzpy909/jpeg-tracer", branch = "main" }
 png-tracer = { git = "https://github.com/Xzpy909/png-tracer", branch = "main" }
 av1-tracer = { git = "https://github.com/Xzpy909/av1-tracer", branch = "main" }
+av2-tracer = { git = "https://github.com/Xzpy909/av2-tracer", branch = "main" }
 gif-tracer = { git = "https://github.com/Xzpy909/gif-tracer", branch = "main" }
 
 [profile.release]

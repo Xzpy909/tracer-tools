@@ -2,7 +2,7 @@
 //!
 //! - `tracers list` prints a JSON array of encoders: `id`, `name`, `version`, `format` (WEBP, PNG, JPEG, AVIF or
 //!   GIF) and `params`, the settings. The inspector builds its controls from `params`, so a new setting only
-//!   needs a line here.
+//!   needs a line here. A `note` is shown below the name.
 //! - `tracers encode <id>` reads a JSON line `{"w","h","c","icc","opts"}` from stdin (`c`: 3 or 4 channels, `icc`:
 //!   the color profile's length), then the profile, then the pixels (8 bits per channel). It answers with a JSON
 //!   line, `{"ok":true,"ms":…}` followed by the encoded file, or `{"ok":false,"error":…}`.
@@ -76,6 +76,13 @@ fn list() -> Value {
             choice("chroma", "Chroma", "444", &[["444", "4:4:4"], ["422", "4:2:2"], ["420", "4:2:0"]]),
             choice("depth", "Bit depth", "10", &[["8", "8-bit"], ["10", "10-bit"], ["12", "12-bit"]]),
         ]},
+        {"id": "av2-tracer", "name": "av2-tracer (experimental)", "version": env!("TRACER_AV2"), "format": "AVIF",
+            "note": "AVIF with AV2 isn't standardized yet. Most programs can't open these files, and later versions may not either.",
+            "params": [
+                quality(80),
+                choice("chroma", "Chroma", "444", &[["444", "4:4:4"], ["422", "4:2:2"], ["420", "4:2:0"]]),
+                choice("depth", "Bit depth", "10", &[["8", "8-bit"], ["10", "10-bit"]]),
+            ]},
         {"id": "gif-tracer", "name": "gif-tracer", "version": env!("TRACER_GIF"), "format": "GIF", "params": [
             choice("dither", "Dithering", "diffusion", &[["diffusion", "Diffusion"], ["none", "None"]]),
         ]},
@@ -144,6 +151,23 @@ fn avif(i: &Input) -> Result<Vec<u8>, Failure> {
     Ok(encode(&image, &options)?)
 }
 
+/// AVIF with AV2 instead of AV1.
+fn avif2(i: &Input) -> Result<Vec<u8>, Failure> {
+    use av2_tracer::avif::{encode, EncodeOptions, Image};
+    use av2_tracer::ChromaLayout;
+    let mut image = Image::srgb(i.w, i.h, i.c as u32, i.pixels.clone());
+    image.icc_profile = i.icc();
+    let mut options = EncodeOptions::default();
+    options.quality = i.number("q", 80.0) as u8;
+    options.layout = Some(match i.text("chroma") {
+        "420" => ChromaLayout::Yuv420,
+        "422" => ChromaLayout::Yuv422,
+        _ => ChromaLayout::Yuv444,
+    });
+    options.bit_depth = Some(i.text("depth").parse().unwrap_or(10));
+    Ok(encode(&image, &options)?)
+}
+
 fn gif(i: &Input) -> Result<Vec<u8>, Failure> {
     use gif_tracer::{encode, ColorType, Dithering};
     let color = if i.c == 4 { ColorType::Rgba8 } else { ColorType::Rgb8 };
@@ -176,6 +200,7 @@ fn run(id: &str) -> Result<(Vec<u8>, f64), Failure> {
         "jpeg-tracer" => jpeg(&input),
         "png-tracer" => png(&input),
         "av1-tracer" => avif(&input),
+        "av2-tracer" => avif2(&input),
         "gif-tracer" => gif(&input),
         _ => Err(format!("no encoder {id:?}").into()),
     }?;

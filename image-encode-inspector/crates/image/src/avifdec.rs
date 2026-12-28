@@ -2,6 +2,8 @@
 //! rotation / mirroring), AV1 decoding with rav1d (the Rust port of dav1d, the decoder Pillow's libavif
 //! uses) and YUV → RGB as libavif's own conversion (float, bilinear chroma). Grids, image sequences
 //! without a primary item and premultiplied alpha answer Unknown (the shell opens those itself).
+//! Files with AV2 (experimental: `av02` items, as libavif and av2-tracer write them) differ only in the
+//! decoder, av2-tracer's; their colours are converted by the same code, so that comparisons stay fair.
 
 use crate::decode::Image;
 use crate::{Error, ErrorKind};
@@ -103,6 +105,8 @@ enum Prop {
 
 /// What the container says about the image.
 pub struct Container {
+    /// the items hold AV2, not AV1
+    av2: bool,
     color: Vec<u8>,
     alpha: Option<Vec<u8>>,
     nclx: Option<(u16, u16, u16, bool)>,
@@ -223,7 +227,7 @@ pub fn parse(data: &[u8]) -> Result<Container, Error> {
     }
     let pid = primary.ok_or_else(|| unsupported("no primary item"))?;
     let p = items.get(&pid).ok_or_else(|| bad("primary item missing"))?;
-    if &p.typ != b"av01" {
+    if !matches!(&p.typ, b"av01" | b"av02") {
         return Err(unsupported(format!("primary item of type {}", String::from_utf8_lossy(&p.typ))));
     }
     if prem.contains(&pid) {
@@ -256,7 +260,7 @@ pub fn parse(data: &[u8]) -> Result<Container, Error> {
     let _ = Prop::Av1c;
     let alpha_item = auxl.iter().filter(|(_, to)| *to == pid).map(|(from, _)| *from).find(|a| {
         items.get(a).is_some_and(|it| {
-            &it.typ == b"av01"
+            it.typ == p.typ
                 && it.props.iter().any(|&i| matches!(prop(it, i), Some(Prop::AuxC(u)) if ALPHA_URNS.contains(&u.as_slice())))
         })
     });
@@ -267,7 +271,7 @@ pub fn parse(data: &[u8]) -> Result<Container, Error> {
         Some(a) => Some(read(&items[&a])?),
         None => None,
     };
-    Ok(Container { color: read(p)?, alpha, nclx, icc, orientation: orientation(irot, imir) })
+    Ok(Container { av2: &p.typ == b"av02", color: read(p)?, alpha, nclx, icc, orientation: orientation(irot, imir) })
 }
 
 fn property(t: &[u8; 4], p: &[u8]) -> Result<Prop, Error> {
@@ -305,7 +309,7 @@ fn orientation(irot: Option<u8>, imir: Option<u8>) -> u32 {
 
 // ---- AV1 (rav1d) --------------------------------------------------------------------------------------
 
-/// A decoded AV1 frame: planes as u16 samples, its layout and colour signalling.
+/// A decoded AV1 or AV2 frame: planes as u16 samples, its layout and colour signalling.
 pub struct Frame {
     pub w: usize,
     pub h: usize,
@@ -420,6 +424,28 @@ pub fn decode_av1(obus: &[u8]) -> Result<Frame, Error> {
         dav1d_close(Some(NonNull::from(&mut ctx)));
         out
     }
+}
+
+/// The same for AV2, with av2-tracer.
+pub fn decode_av2(obus: &[u8]) -> Result<Frame, Error> {
+    use av2_tracer::{ChromaLayout, Decoder};
+    let error = |e| bad(format!("AV2 decoder: {e}"));
+    let mut decoder = Decoder::new();
+    let mut frames = decoder.decode(obus).map_err(error)?;
+    frames.extend(decoder.finish());
+    // of several layers the last one is the best
+    let f = frames.pop().ok_or_else(|| bad("AV2 decoder: no picture"))?;
+    let mut planes = f.planes().map(|p| p.rows().flatten().copied().collect::<Vec<u16>>());
+    let planes = [0; 3].map(|_| planes.next().unwrap_or_default());
+    let layout = match f.layout() {
+        ChromaLayout::Monochrome => 400,
+        ChromaLayout::Yuv420 => 420,
+        ChromaLayout::Yuv422 => 422,
+        ChromaLayout::Yuv444 => 444,
+    };
+    let c = f.color();
+    let cicp = (c.primaries as u16, c.transfer as u16, c.matrix as u16, c.full_range);
+    Ok(Frame { w: f.width(), h: f.height(), depth: f.bit_depth() as u32, layout, planes, cicp })
 }
 
 fn libc_eagain() -> i32 {
@@ -624,10 +650,11 @@ pub fn to_rgb(f: &Frame, mc: u16, full: bool, alpha: Option<&Frame>) -> Result<V
     let (bias_y, range_y) = if full { (0.0, max) } else { ((16u32 << sh) as f32, (219u32 << sh) as f32) };
     let (bias_uv, range_uv) = ((1u32 << (f.depth - 1)) as f32, if full { max } else { (224u32 << sh) as f32 });
     let ty: Vec<f32> = (0..=max as u32).map(|i| (i as f32 - bias_y) / range_y).collect();
-    let tuv: Vec<f32> = (0..=max as u32).map(|i| (i as f32 - bias_uv) / range_uv).collect();
+    // the planes of the identity matrix are G, B and R: none of them has its zero in the middle
+    let identity = mc == 0 && f.layout != 400;
+    let tuv: Vec<f32> = if identity { ty.clone() } else { (0..=max as u32).map(|i| (i as f32 - bias_uv) / range_uv).collect() };
     let (kr, kb) = coefficients(mc);
     let kg = 1.0 - kr - kb;
-    let identity = mc == 0;
     let (sx, sy) = match f.layout {
         420 => (1, 1),
         422 => (1, 0),
@@ -669,7 +696,7 @@ pub fn to_rgb(f: &Frame, mc: u16, full: bool, alpha: Option<&Frame>) -> Result<V
                 (s(&f.planes[1]), s(&f.planes[2]))
             };
             let (r, g, b) = if identity {
-                (cr + 0.5, yv, cb + 0.5)
+                (cr, yv, cb)
             } else if f.layout == 400 {
                 (yv, yv, yv)
             } else {
@@ -693,9 +720,10 @@ pub fn to_rgb(f: &Frame, mc: u16, full: bool, alpha: Option<&Frame>) -> Result<V
 /// Open an AVIF file: upright RGB / RGBA (as Pillow's AvifImagePlugin + exif_transpose), its ICC profile.
 pub fn decode(data: &[u8]) -> Result<(Image, u32), Error> {
     let ct = parse(data)?;
-    let f = decode_av1(&ct.color)?;
+    let decode = if ct.av2 { decode_av2 } else { decode_av1 };
+    let f = decode(&ct.color)?;
     let a = match &ct.alpha {
-        Some(d) => Some(decode_av1(d)?),
+        Some(d) => Some(decode(d)?),
         None => None,
     };
     // the container's nclx wins over the sequence header's (libavif)
@@ -718,5 +746,17 @@ mod tests {
         assert_eq!(orientation(Some(1), None), 8);
         assert_eq!(orientation(Some(3), Some(1)), 5);
         assert_eq!(orientation(None, Some(0)), 4);
+    }
+
+    /// Lossless files hold G, B and R: every value must come back as it was.
+    #[test]
+    fn rgb_planes_are_exact() {
+        let plane = |f: fn(u16) -> u16| (0..256).map(f).collect::<Vec<u16>>();
+        let planes = [plane(|i| i), plane(|i| 255 - i), plane(|i| i ^ 85)];
+        let f = Frame { w: 256, h: 1, depth: 8, layout: 444, planes: planes.clone(), cicp: (1, 13, 0, true) };
+        let rgb = convert(&f, 1, 0, true, None).unwrap();
+        for (i, p) in rgb.chunks_exact(3).enumerate() {
+            assert_eq!([p[0], p[1], p[2]].map(u16::from), [planes[2][i], planes[0][i], planes[1][i]]);
+        }
     }
 }
