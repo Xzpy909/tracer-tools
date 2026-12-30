@@ -80,6 +80,7 @@ fn list() -> Value {
             "note": "AVIF with AV2 isn't standardized yet. Most programs can't open these files, and later versions may not either.",
             "params": [
                 quality(80),
+                {"key": "speed", "label": "Speed", "type": "number", "min": 0, "max": av2_tracer::EncoderSettings::MAX_SPEED, "step": 1, "default": 2},
                 choice("chroma", "Chroma", "444", &[["444", "4:4:4"], ["422", "4:2:2"], ["420", "4:2:0"]]),
                 choice("depth", "Bit depth", "10", &[["8", "8-bit"], ["10", "10-bit"]]),
             ]},
@@ -159,6 +160,7 @@ fn avif2(i: &Input) -> Result<Vec<u8>, Failure> {
     image.icc_profile = i.icc();
     let mut options = EncodeOptions::default();
     options.quality = i.number("q", 80.0) as u8;
+    options.speed = i.number("speed", 2.0) as u8;
     options.layout = Some(match i.text("chroma") {
         "420" => ChromaLayout::Yuv420,
         "422" => ChromaLayout::Yuv422,
