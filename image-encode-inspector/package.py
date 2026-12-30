@@ -1,4 +1,4 @@
-"""Makes the zip for a release, after build.bat:  python package.py 0.1.0
+"""Makes the zip for a release, after build.bat:  python package.py 0.2.0
 
 It holds the two programs, the tracers' source (for Tracers > Rebuild), and the licenses of everything that is
 built in. Only what is listed here goes in: not settings.json, kept builds or vship.

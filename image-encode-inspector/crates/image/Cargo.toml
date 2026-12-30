@@ -25,5 +25,5 @@ heic-rs = "0.1.5"
 libwebp-sys = "0.14.4"
 libz-rs-sys = "0.6"
 # opens AVIF files with AV2, which rav1d can't. A fixed version, so that rebuilding the tracers doesn't change it
-av2-tracer = { git = "https://github.com/Xzpy909/av2-tracer", rev = "9e05dd8" }
+av2-tracer = { git = "https://github.com/Xzpy909/av2-tracer", rev = "04ec0aa" }
 rav1d = { version = "1.1", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }

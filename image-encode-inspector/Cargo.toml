@@ -6,7 +6,7 @@ exclude = ["tracers"]
 
 [package]
 name = "encode-inspector"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Compare image encoders side by side: drop images, look at A | B, save the file you see"
 

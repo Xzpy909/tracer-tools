@@ -17,7 +17,7 @@ heic-tracer has no encoder yet, so it isn't here.
 ## Download
 
 Get the zip from [Releases](https://github.com/Xzpy909/tracer-tools/releases), unpack all of it into a folder of its own and
-start `EncodeInspector.exe`. There is nothing to install and it doesn't update itself. This is a first version for trying out.
+start `EncodeInspector.exe`. There is nothing to install and it doesn't update itself. This is an early version for trying out.
 
 - It needs 64-bit Windows 10 or 11, and a processor with SSE4.2 (about 2009 or newer). The page is shown with Microsoft's
   WebView2, which Windows 11 has. If no window opens on Windows 10, install the
@@ -102,7 +102,7 @@ cargo run --release --no-default-features --features simd --example score -- lib
 
 `--debug` opens the web inspector.
 
-`python package.py 0.1.0` makes the zip for a release out of what `build.bat` built.
+`python package.py 0.2.0` makes the zip for a release out of what `build.bat` built.
 
 ## License
 

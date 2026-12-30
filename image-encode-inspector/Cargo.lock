@@ -177,7 +177,7 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 [[package]]
 name = "av2-tracer"
 version = "0.1.0"
-source = "git+https://github.com/Xzpy909/av2-tracer?rev=9e05dd8#9e05dd8d6f815c7d5c0d52da5aab369a4c1e43f5"
+source = "git+https://github.com/Xzpy909/av2-tracer?rev=04ec0aa#04ec0aae1a694eb6aad70554fbd2a9ebbf155845"
 
 [[package]]
 name = "base64"
@@ -850,7 +850,7 @@ checksum = "4ef6b89e5b37196644d8796de5268852ff179b44e96276cf4290264843743bb7"
 
 [[package]]
 name = "encode-inspector"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arboard",
  "enough",

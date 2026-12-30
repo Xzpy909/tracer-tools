@@ -624,6 +624,22 @@ fn to_rgb_libyuv(f: &Frame, k: Yc, alpha: Option<&Frame>) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// Whether a frame holds YCgCo-Re (matrix 16): RGB as luma and differences with two bits more, without any loss.
+/// av2-tracer writes it for lossless images.
+fn is_exact_ycgco(f: &Frame, mc: u16, full: bool) -> bool {
+    mc == 16 && full && f.layout == 444 && f.depth >= 10
+}
+
+/// R, G and B (0 to 1) of a YCgCo-Re pixel.
+fn exact_ycgco([y, cg, co]: [u16; 3], depth: u32) -> (f32, f32, f32) {
+    let middle = 1i32 << (depth - 1);
+    let max = ((1u32 << (depth - 2)) - 1) as f32;
+    let (cg, co) = (cg as i32 - middle, co as i32 - middle);
+    let rest = y as i32 - (cg >> 1);
+    let b = rest - (co >> 1);
+    ((b + co) as f32 / max, (rest + cg) as f32 / max, b as f32 / max)
+}
+
 /// The frame as 8-bit RGB (and the alpha frame as the 4th channel): libyuv's conversion where Pillow's
 /// libavif uses it, else libavif's own.
 pub fn convert(f: &Frame, cp: u16, mc: u16, full: bool, alpha: Option<&Frame>) -> Result<Vec<u8>, Error> {
@@ -631,6 +647,9 @@ pub fn convert(f: &Frame, cp: u16, mc: u16, full: bool, alpha: Option<&Frame>) -
         if a.w != f.w || a.h != f.h || a.depth != f.depth {
             return Err(unsupported("alpha of another size or depth"));
         }
+    }
+    if is_exact_ycgco(f, mc, full) {
+        return to_rgb(f, mc, full, alpha);
     }
     if let Some(k) = libyuv_constants(cp, mc, full) {
         if let Some(v) = to_rgb_libyuv(f, k, alpha) {
@@ -653,6 +672,7 @@ pub fn to_rgb(f: &Frame, mc: u16, full: bool, alpha: Option<&Frame>) -> Result<V
     // the planes of the identity matrix are G, B and R: none of them has its zero in the middle
     let identity = mc == 0 && f.layout != 400;
     let tuv: Vec<f32> = if identity { ty.clone() } else { (0..=max as u32).map(|i| (i as f32 - bias_uv) / range_uv).collect() };
+    let exact = is_exact_ycgco(f, mc, full);
     let (kr, kb) = coefficients(mc);
     let kg = 1.0 - kr - kb;
     let (sx, sy) = match f.layout {
@@ -695,7 +715,10 @@ pub fn to_rgb(f: &Frame, mc: u16, full: bool, alpha: Option<&Frame>) -> Result<V
                 };
                 (s(&f.planes[1]), s(&f.planes[2]))
             };
-            let (r, g, b) = if identity {
+            let (r, g, b) = if exact {
+                let i = y * w + x;
+                exact_ycgco([0, 1, 2].map(|p| f.planes[p][i]), f.depth)
+            } else if identity {
                 (cr, yv, cb)
             } else if f.layout == 400 {
                 (yv, yv, yv)
@@ -757,6 +780,26 @@ mod tests {
         let rgb = convert(&f, 1, 0, true, None).unwrap();
         for (i, p) in rgb.chunks_exact(3).enumerate() {
             assert_eq!([p[0], p[1], p[2]].map(u16::from), [planes[2][i], planes[0][i], planes[1][i]]);
+        }
+    }
+
+    /// The other lossless kind: luma and differences to green and orange, with 10 bits for 8.
+    #[test]
+    fn ycgco_re_is_exact() {
+        let colors: Vec<[i32; 3]> = (0..4096).map(|i| [(i & 15) * 17, (i >> 4 & 15) * 17, (i >> 8) * 17]).chain([[201, 7, 90], [1, 0, 0], [0, 1, 0], [0, 0, 1], [254, 255, 253]]).collect();
+        let mut planes = [vec![], vec![], vec![]];
+        for [r, g, b] in &colors {
+            let co = r - b;
+            let average = b + (co >> 1);
+            let cg = g - average;
+            for (plane, v) in planes.iter_mut().zip([average + (cg >> 1), cg + 512, co + 512]) {
+                plane.push(v as u16);
+            }
+        }
+        let f = Frame { w: colors.len(), h: 1, depth: 10, layout: 444, planes, cicp: (1, 13, 16, true) };
+        let rgb = convert(&f, 1, 16, true, None).unwrap();
+        for (p, color) in rgb.chunks_exact(3).zip(&colors) {
+            assert_eq!([p[0], p[1], p[2]].map(i32::from), *color);
         }
     }
 }

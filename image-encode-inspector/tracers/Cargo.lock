@@ -10,7 +10,7 @@ source = "git+https://github.com/Xzpy909/av1-tracer?branch=main#807c8fa7e21a1d51
 [[package]]
 name = "av2-tracer"
 version = "0.1.0"
-source = "git+https://github.com/Xzpy909/av2-tracer?branch=main#9e05dd8d6f815c7d5c0d52da5aab369a4c1e43f5"
+source = "git+https://github.com/Xzpy909/av2-tracer?branch=main#04ec0aae1a694eb6aad70554fbd2a9ebbf155845"
 
 [[package]]
 name = "equivalent"
@@ -27,7 +27,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 [[package]]
 name = "gif-tracer"
 version = "0.1.0"
-source = "git+https://github.com/Xzpy909/gif-tracer?branch=main#a92367d4357b94647661a777751306d2ec328ab3"
+source = "git+https://github.com/Xzpy909/gif-tracer?branch=main#b49c4d5e81ee2407cfe33e9777b31fe519d51193"
 
 [[package]]
 name = "hashbrown"
@@ -54,7 +54,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 [[package]]
 name = "jpeg-tracer"
 version = "0.1.0"
-source = "git+https://github.com/Xzpy909/jpeg-tracer?branch=main#44bf5213f64fbc96908e64631bfae2eccfa41106"
+source = "git+https://github.com/Xzpy909/jpeg-tracer?branch=main#490be276ebd22903032d9d8d27be1185160cb5e1"
 
 [[package]]
 name = "memchr"
@@ -65,7 +65,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 [[package]]
 name = "png-tracer"
 version = "0.1.0"
-source = "git+https://github.com/Xzpy909/png-tracer?branch=main#861a3f2aa5816e94b3151cc864fd9a00957dca52"
+source = "git+https://github.com/Xzpy909/png-tracer?branch=main#eebcf873f06e3a3488c2e7def11d5d73f99e7c9f"
 
 [[package]]
 name = "proc-macro2"
@@ -162,7 +162,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 [[package]]
 name = "webp-tracer"
 version = "0.1.0"
-source = "git+https://github.com/Xzpy909/webp-tracer?branch=main#e5184e67cca6f52fead90d083006c00b39a3648a"
+source = "git+https://github.com/Xzpy909/webp-tracer?branch=main#3042f63276a789ba1914866514a8a1b4b0aead53"
 
 [[package]]
 name = "zmij"
