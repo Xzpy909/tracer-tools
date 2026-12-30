@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "av1-tracer"
 version = "0.2.0"
-source = "git+https://github.com/Xzpy909/av1-tracer?branch=main#291308b8ce92a6ff1a46a5c7628c3bab7b5be7ae"
+source = "git+https://github.com/Xzpy909/av1-tracer?branch=main#807c8fa7e21a1d51f6d2d93d0f111732ff0e0fc3"
 
 [[package]]
 name = "av2-tracer"

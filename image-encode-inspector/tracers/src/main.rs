@@ -72,7 +72,7 @@ fn list() -> Value {
         ]},
         {"id": "av1-tracer", "name": "av1-tracer", "version": env!("TRACER_AV1"), "format": "AVIF", "params": [
             quality(80),
-            {"key": "speed", "label": "Speed", "type": "number", "min": 0, "max": 9, "step": 1, "default": 2},
+            {"key": "speed", "label": "Speed", "type": "number", "min": 0, "max": av1_tracer::EncoderSettings::MAX_SPEED, "step": 1, "default": 2},
             choice("chroma", "Chroma", "444", &[["444", "4:4:4"], ["422", "4:2:2"], ["420", "4:2:0"]]),
             choice("depth", "Bit depth", "10", &[["8", "8-bit"], ["10", "10-bit"], ["12", "12-bit"]]),
         ]},
