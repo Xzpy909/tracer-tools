@@ -1,8 +1,8 @@
 """The encoders: which programs there are, their settings, and running them.
 
-Every program in the encoders folder whose name starts with av1enc, aomenc or SvtAv1EncApp is an encoder, so a new
-version of one only has to be copied there. Its folder can hold it in a folder of its own, for example with its DLLs.
-Without a program for aom or SVT-AV1, the ones inside FFmpeg are used.
+Every program in the encoders folder whose name starts with one of `KINDS` is an encoder, so a new version of one only
+has to be copied there. Its folder can hold it in a folder of its own, for example with its DLLs.
+Without a program for aom or SVT-AV1, the ones inside FFmpeg are used. x264 is always the one inside FFmpeg.
 To give an encoder another setting, add it to `params` and use it in `command`.
 """
 
@@ -13,19 +13,24 @@ import re
 import shlex
 import subprocess
 import time
+from fractions import Fraction
 from pathlib import Path
 
-from .source import on_progress
+import av
+
+from .source import MATRIX, PRIMARIES, TRANSFER, name_of, on_progress
 from .tools import EXE, Problem, Tail, find, output
 
-KINDS = {"tracer": "av1enc", "aom": "aomenc", "svt": "SvtAv1EncApp"}
-NAMES = {"tracer": "av1-tracer", "aom": "aom", "svt": "SVT-AV1"}
+KINDS = {"tracer": "av1enc", "aom": "aomenc", "svt": "SvtAv1EncApp", "r264": "r264enc", "x264": None, "av2": "av2enc", "svtav2": "svtav2"}
+NAMES = {"tracer": "av1-tracer", "aom": "aom", "svt": "SVT-AV1", "r264": "r264-tracer", "x264": "x264", "av2": "av2-tracer", "svtav2": "SVT-AV2"}
+CODECS = {"tracer": "AV1", "aom": "AV1", "svt": "AV1", "r264": "H.264", "x264": "H.264", "av2": "AV2", "svtav2": "AV2"}
+OWN = ("tracer", "r264", "av2")          # the tracers; the others are their rivals
 
 
 class Encoder:
     def __init__(self, kind, program, current):
         stat = program.stat()
-        self.kind, self.program = kind, program
+        self.kind, self.program, self.codec = kind, program, CODECS[kind]
         self.inside = program.stem.lower() == "ffmpeg"
         self.stamp = f"{stat.st_mtime_ns}-{stat.st_size}"
         self.version = version(kind, program)
@@ -38,7 +43,15 @@ class Encoder:
     def params(self):
         """The settings, in the form that the page shows them (as in the image encode inspector)."""
         extra = {"key": "extra", "label": "More options", "type": "text", "default": ""}
-        if self.kind == "tracer":
+        if self.kind == "r264":
+            return [number("q", "Quality", 0, 51, 0.25, 23), extra]
+        if self.kind == "x264":
+            return [number("q", "Quality", 0, 51, 0.25, 23), number("speed", "Preset", 0, 9, 1, 5),
+                    choice("tune", "Tune", [("none", "None"), ("film", "Film"), ("animation", "Anime"), ("grain", "Grain")], "none"), extra]
+        if self.kind == "svtav2":
+            return [number("q", "Quality", 1, 255, 1, 120), number("speed", "Preset", -2, 5, 1, 5),
+                    choice("tune", "Tune", [("0", "VQ"), ("1", "PSNR"), ("2", "SSIM")], "1"), extra]
+        if self.kind in ("tracer", "av2"):
             fastest = max_speed(self.program, self.stamp)
             speed = [number("speed", "Speed", 0, fastest, 1, 2)] if fastest else []
             return [number("q", "Quantizer", 1, 255, 1, 100), *speed, extra]
@@ -65,7 +78,7 @@ class Encoder:
         return out
 
     def describe(self):
-        return {"id": self.id, "kind": self.kind, "name": self.name, "version": self.version, "params": self.params()}
+        return {"id": self.id, "kind": self.kind, "codec": self.codec, "own": self.kind in OWN, "name": self.name, "version": self.version, "params": self.params()}
 
     def commands(self, opts, clip, target, scratch):
         """The command lines, one for each pass. Each one gets the whole clip as y4m."""
@@ -73,9 +86,22 @@ class Encoder:
             extra = shlex.split(opts["extra"].replace("\\", "\\\\"))
         except ValueError as e:
             raise Problem(f"{self.name}: the options can't be read: {e}") from e
-        if self.kind == "tracer":
+        if self.kind in ("tracer", "av2"):
             speed = ["--speed", opts["speed"]] if "speed" in opts else []      # av1enc wants its options in this order
             return [[self.program, "--quantizer", opts["q"], *speed, *extra, "-", target]]
+        if self.kind == "r264":
+            return [[self.program, "-", target, "--quality", opts["q"], "--key-frames", 240,
+                     "--colours", f"{clip['primaries']}:{clip['transfer']}:{clip['matrix']}", *extra]]
+        if self.kind == "svtav2":
+            return [[self.program, "-i", "stdin", "--preset", opts["speed"], "--tune", opts["tune"], "--crf", opts["q"],
+                     "--input-depth", 10, "--keyint", 240, "--progress", 0, *extra, "-b", target]]
+        if self.kind == "x264":
+            tune = [] if opts["tune"] == "none" else ["-tune", opts["tune"]]
+            # the colors are only noted in the stream: as options of FFmpeg they would make it convert the picture
+            tags = (f"h264_metadata=colour_primaries={clip['primaries']}:transfer_characteristics={clip['transfer']}"
+                    f":matrix_coefficients={clip['matrix']}:video_full_range_flag=0")
+            return [[self.program, "-hide_banner", "-loglevel", "error", "-y", "-f", "yuv4mpegpipe", "-i", "-", "-g", 240, "-crf", opts["q"],
+                     "-c:v", "libx264", "-preset", opts["speed"], *tune, "-bsf:v", tags, *extra, "-f", "h264", target]]
         if self.inside:
             return self.inside_ffmpeg(opts, extra, target, scratch)
         if self.kind == "aom":
@@ -133,13 +159,16 @@ def version(kind, program):
         text = ""
         if program.stem.lower() == "ffmpeg":
             pass
-        elif kind == "tracer":
+        elif kind in OWN:
             try:
                 text = json.loads(note.read_text("utf-8"))["version"]
             except (OSError, ValueError, KeyError):
                 pass
         elif kind == "aom":
             found = re.search(r"AV1 Encoder v?(\S+)", output([program, "--help"]))
+            text = found[1] if found else ""
+        elif kind == "svtav2":
+            found = re.search(r"SVT-AV2 v?(\S+)", output([program, "--version"]))
             text = found[1] if found else ""
         else:
             found = re.search(r"SVT-AV1(\S*) v?(\S+)", output([program, "--version"]))
@@ -148,7 +177,7 @@ def version(kind, program):
     return VERSIONS[key]
 
 
-INSIDE = {"aom": "libaom-av1", "svt": "libsvtav1"}
+INSIDE = {"aom": "libaom-av1", "svt": "libsvtav1", "x264": "libx264"}
 
 
 @functools.lru_cache
@@ -163,17 +192,18 @@ def programs(folder, ffmpeg=None):
     if folder.is_dir():
         inside = [p for p in folder.iterdir()]
         inside += [p for d in inside if d.is_dir() for p in d.iterdir()]
-        for kind, start in KINDS.items():
+        for kind, start in ((k, s) for k, s in KINDS.items() if s):
             those = [p for p in inside if p.is_file() and p.name.lower().startswith(start.lower())
                      and p.suffix.lower() == EXE]
             found += [(kind, p) for p in sorted(those, key=lambda p: (p.stem.lower() != start.lower(), len(p.parts), p.name.lower()))]
     for kind, start in KINDS.items():
         if not any(k == kind for k, _ in found):
-            path = find(start)
+            path = find(start) if start else None
             if path:
                 found.append((kind, path))
             elif ffmpeg and kind in INSIDE and INSIDE[kind] in inside_list(ffmpeg):
                 found.append((kind, ffmpeg))
+    found.sort(key=lambda f: list(KINDS).index(f[0]))
     return found
 
 
@@ -192,7 +222,7 @@ def stamp(folder, ffmpeg=None):
 
 
 def encode(task, ffmpeg, encoder, opts, clip, target, text):
-    """Encodes the clip into an IVF file. Gives the seconds that all passes took."""
+    """Encodes the clip into an IVF file, or a raw stream for H.264. Gives the seconds that all passes took."""
     scratch = target.with_suffix(".log")
     commands = encoder.commands(opts, clip, target, scratch)
     seconds = 0.0
@@ -203,7 +233,7 @@ def encode(task, ffmpeg, encoder, opts, clip, target, text):
             start = time.perf_counter()
             reader = task.start([ffmpeg, "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:2",
                                  "-i", clip["file"], "-map", "0:v:0", "-frames:v", clip["frames"], "-fps_mode", "passthrough", "-strict", -1,
-                                 "-pix_fmt", "yuv420p10le", "-f", "yuv4mpegpipe", "-"],
+                                 "-pix_fmt", "yuv420p" if encoder.codec == "H.264" else "yuv420p10le", "-f", "yuv4mpegpipe", "-"],
                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             problems = Tail(reader.stderr, on_progress(task, words, clip["frames"]))
             try:
@@ -222,7 +252,7 @@ def encode(task, ffmpeg, encoder, opts, clip, target, text):
 
 
 def packet_sizes(path):
-    """The bytes of every packet in an IVF file: one for each shown frame."""
+    """The bytes of every packet in an IVF file: one for each shown frame, but AV2 can show frames without a packet."""
     sizes = []
     with open(path, "rb") as file:
         head = file.read(32)
@@ -241,3 +271,60 @@ def wrap(task, ffmpeg, clip, ivf, mkv):
     tags = (f"av1_metadata=color_primaries={clip['primaries']}:transfer_characteristics={clip['transfer']}"
             f":matrix_coefficients={clip['matrix']}:color_range=tv")
     task.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", ivf, "-c", "copy", "-bsf:v", tags, "-f", "matroska", mkv], "FFmpeg")
+
+
+def wrap_h264(clip, stream, mkv):
+    """Puts a raw H.264 stream into an MKV. Gives the bytes of every packet.
+
+    The stream has no times, and FFmpeg does not find them for all orders of B-frames. So the frames are decoded once,
+    which shows at which place each packet belongs."""
+    with av.open(str(stream), format="h264") as file:
+        video = file.streams.video[0]
+        packets = [p for p in file.demux(video) if p.size]
+        decoder = av.CodecContext.create("h264", "r")
+        decoder.extradata = video.codec_context.extradata
+        places = {}
+        for n, packet in enumerate(packets):
+            packet.pts = packet.dts = n
+        for packet in [*packets, None]:
+            for frame in decoder.decode(packet):
+                places[frame.pts] = len(places)
+        if len(places) != len(packets):
+            raise Problem(f"Only {len(places)} of {len(packets)} frames of the H.264 stream can be decoded.")
+        late = max(n - places[n] for n in range(len(packets)))      # decoding has to come before showing
+        tick = 1 / Fraction(*clip["fps"])
+        with av.open(str(mkv), "w", format="matroska") as out:
+            track = out.add_stream_from_template(video)
+            track.time_base = tick
+            for n, packet in enumerate(packets):
+                packet.stream, packet.time_base = track, tick
+                packet.pts, packet.dts = places[n], n - late
+                out.mux(packet)
+    return [p.size for p in packets]
+
+
+def unpack_av2(task, ffmpeg, av2dec, clip, ivf, mkv, text):
+    """Decodes AV2 into an MKV without loss, because neither FFmpeg nor FFVship can read AV2 yet."""
+    task.say(text)
+    tags = (f"setparams=range=tv:color_primaries={name_of(PRIMARIES, clip['primaries'])}"
+            f":color_trc={name_of(TRANSFER, clip['transfer'])}:colorspace={name_of(MATRIX, clip['matrix'])}")
+    reader = task.start([av2dec, ivf, "-"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    problems = Tail(reader.stderr)
+    part = mkv.with_suffix(".part")
+    try:
+        try:
+            child = task.start([ffmpeg, "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1", "-y",
+                                "-f", "rawvideo", "-pix_fmt", "yuv420p10le", "-video_size", f"{clip['w']}x{clip['h']}",
+                                "-framerate", f"{clip['fps'][0]}/{clip['fps'][1]}", "-i", "-", "-vf", tags,
+                                "-c:v", "ffv1", "-level", 3, "-g", 1, "-slices", 12, "-slicecrc", 0, "-f", "matroska", part],
+                               stdin=reader.stdout, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        finally:
+            reader.stdout.close()
+        task.finish(child, Tail(child.stdout, on_progress(task, text, clip["frames"])), "FFmpeg")
+        task.finish(reader, problems, "av2dec")
+        found = re.search(r"(\d+) frames", problems.text())
+        if not found or int(found[1]) != clip["frames"]:
+            raise Problem(f"{found[1] if found else 'No'} frames of the AV2 video can be decoded, but the clip has {clip['frames']}.")
+        os.replace(part, mkv)
+    finally:
+        part.unlink(missing_ok=True)

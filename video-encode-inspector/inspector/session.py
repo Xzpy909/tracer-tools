@@ -63,8 +63,12 @@ class Session:
         found = encoders.available(self.folder, self.program("ffmpeg"))
         given = self.settings.get("programs", {})
         return {"list": [e.describe() for e in found.values()], "stamp": encoders.stamp(self.folder, self.program("ffmpeg")), "folder": str(self.folder),
-                "source": self.settings.get("source", "main"),
+                "sources": {kind: self.source(kind) for kind in builds.SOURCES},
                 "programs": {n: {"given": given.get(n, ""), "found": str(self.program(n) or "")} for n in ("ffvship", "ffmpeg", "mpv")}}
+
+    def source(self, kind):
+        """The branch, commit or folder that a tracer is built from."""
+        return self.settings.get("sources", {}).get(kind) or (self.settings.get("source") if kind == "tracer" else "") or "main"
 
     def do_encoders_stamp(self):
         return encoders.stamp(self.folder, self.program("ffmpeg"))
@@ -208,8 +212,9 @@ class Session:
         return {id: self.result(clip, self.key(found[id], opts)) if id in found else None for id, opts in lanes.items()}
 
     def result(self, clip, key):
-        value = read(self.folder_of(clip) / f"{key}.json")
-        return value if value and "ssimu2" in value and "cvvdp" in value else None
+        folder = self.folder_of(clip)
+        value = read(folder / f"{key}.json")
+        return value if value and "ssimu2" in value and "cvvdp" in value and (folder / f"{key}.mkv").is_file() else None
 
     def do_run(self, lanes, mode, reference):
         """Encodes and scores with every encoder in `lanes`. With `mode` size or score, the others are matched to
@@ -219,6 +224,8 @@ class Session:
         lanes = {id: found[id].options(opts) for id, opts in lanes.items() if id in found}
         if not lanes:
             raise Problem("There are no encoders. Copy them into the encoders folder.")
+        if any(found[id].codec == "AV2" for id in lanes):
+            self.av2dec()
         if reference not in lanes:
             reference, mode = next(iter(lanes)), "set"
         return self.begin(lambda task: self.run(task, ffmpeg, ffvship, clip, found, lanes, mode, reference))
@@ -234,6 +241,7 @@ class Session:
                 opts = self.match(task, ffmpeg, ffvship, clip, encoder, opts, mode, target)
             task.done = n * 3 + 1
             value = self.encode(task, ffmpeg, clip, encoder, opts, encoder.name)
+            self.unpack(task, ffmpeg, clip, value, encoder.name)
             task.done = n * 3 + 2
             for metric in ("ssimu2", "butter", "cvvdp"):
                 self.score(task, ffmpeg, ffvship, clip, value, metric, encoder.name)
@@ -244,7 +252,7 @@ class Session:
 
     def match(self, task, ffmpeg, ffvship, clip, encoder, opts, by, target):
         q = encoder.params()[0]
-        tries = [0]
+        tries, unpacked = [0], []
 
         def measure(value):
             tries[0] += 1
@@ -253,35 +261,62 @@ class Session:
             result = self.encode(task, ffmpeg, clip, encoder, {**opts, "q": value}, text)
             if by == "size":
                 return matching.size_measure(result["size"])
+            if "ssimu2" not in result and self.unpack(task, ffmpeg, clip, result, text):
+                unpacked.append(result["key"])
             scores = self.score(task, ffmpeg, ffvship, clip, result, "ssimu2", text)
             return sum(scores) / len(scores)
         if by == "size":
             goal, close = matching.size_measure(target["size"]), 0.005
         else:
             goal, close = sum(target["ssimu2"]) / len(target["ssimu2"]), 0.05
-        best = matching.search(q["min"], q["max"], q["step"], opts["q"], goal, measure, close)
+        try:
+            best = encoder.options({**opts, "q": matching.search(q["min"], q["max"], q["step"], opts["q"], goal, measure, close)})
+            unpacked = [key for key in unpacked if key != self.key(encoder, best)]
+        finally:
+            for key in unpacked:                          # they are large, and the small file can be unpacked again
+                (self.folder_of(clip) / f"{key}.mkv").unlink(missing_ok=True)
         task.span = (0.0, 1.0)
-        return encoder.options({**opts, "q": best})
+        return best
+
+    def av2dec(self):
+        path = find("av2dec", "", [self.folder])
+        if not path:
+            raise Problem("av2dec was not found, and AV2 can't be shown without it. Rebuild av2-tracer under Encoders.")
+        return path
+
+    def unpack(self, task, ffmpeg, clip, record, text):
+        """AV2 is stored as it is, and a second time without compression for everything that looks at the frames."""
+        folder = self.folder_of(clip)
+        mkv = folder / f"{record['key']}.mkv"
+        if mkv.is_file():
+            return False
+        encoders.unpack_av2(task, ffmpeg, self.av2dec(), clip, folder / f"{record['key']}.ivf", mkv, f"{text}: unpacking")
+        return True
 
     def encode(self, task, ffmpeg, clip, encoder, opts, text):
         """Gives the record of an encode, and makes the encode if it is not there yet."""
         opts = encoder.options(opts)
         key, folder = self.key(encoder, opts), self.folder_of(clip)
         record, mkv = read(folder / f"{key}.json"), folder / f"{key}.mkv"
-        if record and mkv.is_file():
+        raw = folder / (f"{key}.h264" if encoder.codec == "H.264" else f"{key}.ivf")
+        packed = encoder.codec == "AV2"
+        if record and (raw if packed else mkv).is_file():
             return record
-        ivf = folder / f"{key}.ivf"
+        good = False
         try:
-            seconds = encoders.encode(task, ffmpeg, encoder, opts, clip, ivf, text)
-            sizes = encoders.packet_sizes(ivf)
-            if len(sizes) != clip["frames"]:
+            seconds = encoders.encode(task, ffmpeg, encoder, opts, clip, raw, text)
+            sizes = encoders.wrap_h264(clip, raw, mkv) if encoder.codec == "H.264" else encoders.packet_sizes(raw)
+            if not packed and len(sizes) != clip["frames"]:
                 raise Problem(f"{encoder.name} wrote {len(sizes)} frames, but the clip has {clip['frames']}.")
-            encoders.wrap(task, ffmpeg, clip, ivf, mkv)
+            if encoder.codec == "AV1":
+                encoders.wrap(task, ffmpeg, clip, raw, mkv)
+            good = True
         except BaseException:
             mkv.unlink(missing_ok=True)
             raise
         finally:
-            ivf.unlink(missing_ok=True)
+            if not (packed and good):
+                raw.unlink(missing_ok=True)
         record = {"key": key, "kind": encoder.kind, "name": encoder.name, "version": encoder.version, "opts": opts,
                   "size": sum(sizes), "seconds": round(seconds, 3)}
         write(folder / f"{key}.json", record)
@@ -378,18 +413,18 @@ class Session:
             popen(["explorer", folder])
         return True
 
-    # ---- builds of av1-tracer, and the space on the disk ----
+    # ---- builds of the tracers, and the space on the disk ----
 
-    def do_rebuild(self, text):
-        self.settings["source"] = text.strip() or "main"
+    def do_rebuild(self, kind, text):
+        source = self.settings.setdefault("sources", {})[kind] = text.strip() or "main"
         self.save_settings()
-        return self.begin(lambda task: builds.rebuild(task, self.root, self.folder, self.settings["source"]))
+        return self.begin(lambda task: builds.rebuild(task, self.root, self.folder, kind, source))
 
-    def do_keep(self, name):
-        found = encoders.available(self.folder, self.program("ffmpeg")).get("tracer")
+    def do_keep(self, kind, name):
+        found = encoders.available(self.folder, self.program("ffmpeg")).get(kind)
         if not found:
-            raise Problem("There is no build of av1-tracer to keep.")
-        builds.keep(self.folder, found.program, name)
+            raise Problem(f"There is no build of {encoders.NAMES[kind]} to keep.")
+        builds.keep(self.folder, kind, found.program, name)
         return self.do_encoders()
 
     def do_space(self):

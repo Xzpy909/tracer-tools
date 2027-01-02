@@ -29,8 +29,14 @@
 #trim .edge { position: absolute; top: 0; bottom: 0; width: 10px; margin-left: -5px; background: var(--accent); border-radius: 3px; cursor: ew-resize; padding: 0; border: none; }
 
 /* ---------- the panel ---------- */
+#useBox { flex: none; padding: 10px 14px 11px; border-bottom: 1px solid var(--line); }
+#useBox h2 { margin: 0 0 6px; font-size: 12px; font-weight: 400; color: var(--muted); }
+#use { display: flex; flex-wrap: wrap; gap: 5px 16px; }
+#use label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+#use input { margin: 0; accent-color: var(--accent); }
+#use label:has(:disabled) { opacity: .5; cursor: default; }
 #rivals { flex: 1; }
-#rivals button { padding: 6px 4px; font-weight: 500; }
+#rivals button { padding: 6px 4px; font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #verdict .seg { margin-top: 4px; }
 #verdict { flex: none; margin: 0; padding: 10px 12px; border-top: 1px solid var(--line); }
 #verdict .why .muted { display: block; font-size: 11.5px; line-height: 15px; margin-bottom: 4px; }
@@ -56,3 +62,4 @@
 #clipCard[hidden] + .side-head { padding-top: 0; }
 #mpvBtn { white-space: nowrap; }
 #clock { white-space: nowrap; }
+#buildKind { margin-bottom: 10px; }

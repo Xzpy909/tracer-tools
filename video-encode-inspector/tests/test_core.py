@@ -16,7 +16,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from inspector import encoders, frames, log, matching, metrics, regions, source  # noqa: E402
 from inspector.session import Session  # noqa: E402
-from inspector.tools import Problem, find  # noqa: E402
+from inspector.tools import Problem, Task, find  # noqa: E402
 
 
 class Matching(unittest.TestCase):
@@ -54,6 +54,27 @@ class Tracer(unittest.TestCase):
                     encoder.params()                     # remembers the highest speed
                 command, = encoder.commands(encoder.options({"q": 80, "extra": "--bits 10", **given}), {}, "out.ivf", None)
                 self.assertEqual(command, [program, "--quantizer", 80, *expected, "--bits", "10", "-", "out.ivf"])
+
+
+class H264(unittest.TestCase):
+    @unittest.skipUnless(find("ffmpeg"), "no FFmpeg")
+    def test_order_and_colors(self):
+        """A raw stream has no times, and B-frames are stored in another order than they are shown."""
+        with tempfile.TemporaryDirectory() as folder:
+            source_file, stream, mkv = (Path(folder) / n for n in ("a.mkv", "a.h264", "b.mkv"))
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=2", "-pix_fmt", "yuv420p10le", "-c:v", "ffv1", str(source_file)], check=True)
+            encoder = encoders.Encoder("x264", Path(find("ffmpeg")), True)
+            clip = {"file": str(source_file), "frames": 50, "fps": [25, 1], "primaries": 9, "transfer": 16, "matrix": 9}
+            opts = encoder.options({"q": 5, "extra": "-bf 8 -x264-params b-adapt=0:b-pyramid=normal"})
+            encoders.encode(Task(), find("ffmpeg"), encoder, opts, clip, stream, "")
+            self.assertEqual(len(encoders.wrap_h264(clip, stream, mkv)), 50)
+            made = source.probe(find("ffmpeg"), mkv)
+            self.assertEqual([made[k] for k in ("primaries", "transfer", "matrix")], [9, 16, 9])
+            info, all_frames = {"matrix": 9, "primaries": 1, "transfer": 1}, frames.Frames()
+            for n in (0, 1, 7, 23, 49):
+                a, b = (frames.rgba(all_frames.get(f, n), info).astype(int) for f in (source_file, mkv))
+                self.assertLess(np.abs(a - b).mean(), 2, n)
+            all_frames.clear()
 
 
 class Log(unittest.TestCase):

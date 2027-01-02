@@ -2,8 +2,8 @@
 /* The clip, the two sides, the chart, the regions, and the running work. */
 
 const ORIGINAL = 'src';
-const FAMILY = ['aom', 'svt', 'tracer'];                 // the encoders that always run
-const prefs = { a: 'aom', b: 'tracer', opts: {}, mode: 'size', split: true, metric: 'ssimu2', seconds: 10 };
+const FAMILY = ['aom', 'svt', 'tracer'];                 // the encoders that are selected at the first start
+const prefs = { a: 'aom', b: 'tracer', use: null, opts: {}, mode: 'size', split: true, metric: 'ssimu2', seconds: 10, build: 'tracer' };
 let encoders = [], stamp = null;
 let video = null, clip = null, notes = null;
 let results = {};                                        // finished encodes: by encoder, with the settings they are for
@@ -38,11 +38,16 @@ const nameOf = id => id === ORIGINAL ? 'Original' : (encoderOf(id) || { name: id
 const optsOf = id => prefs.opts[id] = prefs.opts[id] || {};
 const valueOf = (id, param) => { const v = optsOf(id)[param.key]; return v === undefined ? param.default : v; };
 const settingsOf = id => Object.fromEntries(encoderOf(id).params.map(p => [p.key, valueOf(id, p)]));
-/* the encoders that take part: the current one of each kind, and those on the sides */
-const lanes = () => [...new Set([...FAMILY, prefs.a, prefs.b])].filter(encoderOf);
-const isTracer = id => (encoderOf(id) || {}).kind === 'tracer';
-/* the encoder whose problems are listed, and to which the others are matched */
-const subject = () => [prefs.b, prefs.a].find(isTracer) || (encoderOf('tracer') ? 'tracer' : lanes()[0]);
+/* the ticked encoders: only these start on their own, after a clip is made */
+const ticked = () => prefs.use.filter(encoderOf);
+/* the encoders that take part: the ticked ones, and those on the sides, which only the Encode button starts */
+const lanes = () => [...new Set([...prefs.use, prefs.a, prefs.b])].filter(encoderOf);
+const isTracer = id => !!(encoderOf(id) || {}).own;
+const codecOf = id => (encoderOf(id) || {}).codec;
+/* the encoder whose problems are listed, and to which the others are matched: a tracer, or B without one */
+const subject = (ids = lanes()) => { const order = [prefs.b, prefs.a, ...ids].filter(id => ids.includes(id)); return order.find(isTracer) || order[0]; };
+/* the finished encodes that the subject is compared with: those of the same codec, and one that was put next to it */
+const rivalKeys = () => lanes().filter(l => l !== subject() && !isTracer(l) && results[l] && (codecOf(l) === codecOf(subject()) || l === prefs.a || l === prefs.b)).map(l => results[l].key);
 const fresh = id => id !== ORIGINAL && !!wanted[id];
 const color = id => id === prefs.a ? 'var(--a)' : id === prefs.b ? 'var(--b)' : '#77777e';
 
@@ -66,8 +71,7 @@ async function refresh() {
 }
 async function findRegions(id) {
   const s = results[subject()];
-  const rivals = lanes().filter(l => !isTracer(l) && results[l]).map(l => results[l].key);
-  const found = s ? await run('regions', s.key, rivals) : [];
+  const found = s ? await run('regions', s.key, rivalKeys()) : [];
   if (id !== asked || !found) return;
   const at = regions[region] && regions[region].worst;
   regions = [...(notes ? notes.added : []), ...found];
@@ -113,7 +117,7 @@ async function loadFrame(f, source, how = '') {
 async function showBlocks(f) {
   const r = regions[region], s = subject(), seen = prefs.b === s || prefs.a === s;
   const show = r && r.worst === f && seen && results[s] && !playing;
-  const rivals = lanes().filter(l => !isTracer(l) && results[l]).map(l => results[l].key);
+  const rivals = rivalKeys();
   const id = blocksFor = show ? [f, results[s].key, ...rivals].join() : '';
   if (!show) { View.outline([]); return; }
   const blocks = await Bridge.call('blocks', f, results[s].key, rivals).catch(() => []);
@@ -248,13 +252,38 @@ async function exportList() {
   if (saved) toast('Saved ' + baseName(saved.path), false, saved.path);
 }
 
+// ---- which encoders run ----
+
+let vacant = [];                                          // the sides that show the original only because their encoder was taken out
+function picker() {
+  const box = $('#use'), focused = box.contains(document.activeElement) ? document.activeElement.value : null;
+  box.replaceChildren(...encoders.map(e => {
+    const input = make('input', { type: 'checkbox', value: e.id, checked: prefs.use.includes(e.id), disabled: encoding, onchange: () => select(e.id, input.checked) });
+    return make('label', { title: encoding ? 'Stop the encoding to change this' : e.version }, input, e.name);
+  }));
+  if (focused !== null) { const again = [...box.querySelectorAll('input')].find(i => i.value === focused); if (again) again.focus(); }
+}
+function select(id, on) {
+  prefs.use = prefs.use.filter(u => u !== id);
+  if (on) {
+    prefs.use.push(id);
+    const slot = (isTracer(id) ? ['b', 'a'] : ['a', 'b']).find(s => vacant.includes(s));
+    if (slot && id !== prefs.a && id !== prefs.b) { prefs[slot] = id; vacant = vacant.filter(s => s !== slot); }
+  } else for (const slot of ['a', 'b']) if (prefs[slot] === id) {
+    const free = ticked().find(l => l !== prefs.a && l !== prefs.b);
+    prefs[slot] = free || ORIGINAL;
+    if (!free) vacant.push(slot);
+  }
+  sidesChanged();
+}
+
 // ---- the two sides ----
 
 function card(slot) {
   const id = prefs[slot], current = encoderOf(id), box = $('#side' + slot.toUpperCase());
   const select = make('select', { title: 'Encoder', onchange() { choose(slot, select.value); } }, make('option', { value: ORIGINAL, textContent: 'Original' }),
     ...encoders.map(e => make('option', { value: e.id, textContent: e.name })));
-  if (id !== ORIGINAL && !current) select.append(make('option', { value: id, textContent: `${{ aom: 'aom', svt: 'SVT-AV1', tracer: 'av1-tracer' }[id] || id} (missing)` }));
+  if (id !== ORIGINAL && !current) select.append(make('option', { value: id, textContent: `${{ aom: 'aom', svt: 'SVT-AV1', tracer: 'av1-tracer', r264: 'r264-tracer', x264: 'x264', av2: 'av2-tracer', svtav2: 'SVT-AV2' }[id] || id} (missing)` }));
   select.setAttribute('aria-label', 'Encoder of side ' + slot.toUpperCase());
   select.value = id;
   const version = current ? current.version : '';
@@ -309,13 +338,18 @@ function showResults() {
     else out.replaceChildren(pair('Size', bytesText(r.size), 'size'), timePair(r), pair('SSIMULACRA 2', mean(r.ssimu2).toFixed(2)),
       make('div', { className: 'more mono', textContent: fresh(id) ? `${(r.size * 8 / seconds / 1e6).toFixed(2)} Mbit/s · lowest 5%: ${low(r.ssimu2).toFixed(1)} · CVVDP ${r.cvvdp.toFixed(2)}`
         : `These are for ${Object.values(r.opts).filter(Boolean).length > 1 ? 'the earlier settings, ' : ''}q${r.opts.q}. Encode to update.` }));
-    if (encoderOf(other) && encoderOf(id)) for (const by of ['size', 'score']) match.append(make('button', { textContent: `Match ${name}'s ${by}`, disabled: !!job || !clip, onclick: () => encode([other, id], by, other),
-      title: `Find the quality whose ${by} is closest to ${name}'s` }));
+    if (encoderOf(other) && encoderOf(id)) for (const by of ['size', 'score']) match.append(make('button', { textContent: `Match ${name}'s ${by}`, disabled: !!job || !clip || ![other, id].every(i => prefs.use.includes(i)), onclick: () => encode([other, id], by, other),
+      title: [other, id].every(i => prefs.use.includes(i)) ? `Find the quality whose ${by} is closest to ${name}'s` : 'Tick both encoders under Encode with to use this' }));
   }
   versus(); labels();
-  $('#rivals').replaceChildren(...[...lanes().filter(id => !isTracer(id) && FAMILY.includes(id)), ORIGINAL].map(id => make('button', { textContent: `vs ${nameOf(id)}`, className: prefs.a === id && isTracer(prefs.b) ? 'on' : '',
-    onclick() { prefs.b = isTracer(prefs.b) ? prefs.b : 'tracer'; prefs.a = id; sidesChanged(); } })));
-  $('#encodeBtn').disabled = !job && !clip;
+  const tracer = lanes().find(isTracer);
+  $('#rivals').replaceChildren(...[...lanes().filter(id => !isTracer(id)), ORIGINAL].map(id => make('button', { textContent: `vs ${nameOf(id)}`, title: nameOf(id), className: prefs.a === id && (isTracer(prefs.b) || !tracer) ? 'on' : '',
+    onclick() {
+      const fits = lanes().find(l => isTracer(l) && codecOf(l) === codecOf(id));
+      if (fits ? !isTracer(prefs.b) || codecOf(prefs.b) !== codecOf(id) : tracer && !isTracer(prefs.b)) { prefs.b = fits || tracer; prefs.a = id; }
+      choose('a', id);
+    } })));
+  $('#encodeBtn').disabled = !job && (!clip || !lanes().length);
 }
 function versus() {
   const text = $('#versusText'), a = results[prefs.a], b = results[prefs.b];
@@ -327,24 +361,25 @@ function versus() {
     Math.abs(d) < 0.005 ? ', same score' : `, scores ${Math.abs(d).toFixed(2)} ${d > 0 ? 'higher' : 'lower'}`, make('br'),
     times >= 1 ? `and took ${times.toFixed(1)}x as long` : `and was ${(1 / times).toFixed(1)}x as fast`);
 }
-function cards() { card('a'); card('b'); showResults(); }
+function cards() { picker(); card('a'); card('b'); showResults(); }
 function sidesChanged() { save(); stop(); cards(); refresh(); }
 function choose(slot, id) {
   const other = slot === 'a' ? 'b' : 'a';
   if (id === prefs[other]) prefs[other] = prefs[slot];    // the same on both sides says nothing, so they change places
-  prefs[slot] = id;
+  prefs[slot] = id; vacant = [];
   sidesChanged();
 }
-function swap() { [prefs.a, prefs.b] = [prefs.b, prefs.a]; View.swap(); save(); cards(); chart(); showFrame(); }
+function swap() { vacant = vacant.map(s => s === 'a' ? 'b' : 'a'); [prefs.a, prefs.b] = [prefs.b, prefs.a]; View.swap(); save(); cards(); chart(); showFrame(); }
 
 // ---- running work ----
 
 let job = null;                                           // what to do when it ends
+let encoding = false;                                     // whether the job encodes, so that the selection has to wait
 async function start(name, args, ended) {
   if (job) return;
   if (await run(name, ...args) === null) return;
-  job = ended;
-  busy(true); showResults();
+  job = ended; encoding = name === 'run';
+  busy(true); picker(); showResults();
   for (;;) {
     await new Promise(r => setTimeout(r, 250));
     const now = await Bridge.call('job').catch(() => null);
@@ -352,8 +387,8 @@ async function start(name, args, ended) {
     $('#export .progress i').style.width = now.part * 100 + '%';
     $('#note').textContent = now.running ? `${now.text} · ${Math.round(now.part * 100)}%` : '';
     if (now.running) continue;
-    job = null;
-    busy(false); showResults();
+    job = null; encoding = false;
+    busy(false); picker(); showResults();
     if (now.problem) toast(now.problem, true);
     await ended(now.result, now.problem);
     return;
@@ -367,8 +402,9 @@ function busy(on) {
   button.replaceChildren(...(on ? ['Stop'] : ['Encode ', make('kbd', { textContent: 'Ctrl+Enter' })]));
   for (const id of ['#makeClip', '#asIs', '#rebuildBtn', '#keepBtn', '#clearWork', '#openVideo']) $(id).disabled = on;
 }
-function encode(ids = lanes(), mode = prefs.mode, reference = subject()) {
+function encode(ids = lanes(), mode = prefs.mode, reference = subject(ids)) {
   if (!clip) return;
+  if (!ids.length) { toast('Select an encoder first.', true); return; }
   start('run', [Object.fromEntries(ids.map(id => [id, settingsOf(id)])), mode, reference], async result => {
     if (result) for (const [id, opts] of Object.entries(result.opts)) prefs.opts[id] = opts;
     save(); cards();
@@ -507,16 +543,19 @@ function makeClip(whole) {
     $('#clipCard').hidden = false;
     trimming(false);
     await refresh();
-    if (!lanes().every(fresh)) encode();
+    if (!ticked().every(fresh)) encode(ticked());
   });
 }
 async function pick() { const paths = await run('pick'); if (paths && paths.length) openVideo(paths[0]); }
 
 // ---- the Encoders menu ----
 
+let programsInfo = null;
 function showPrograms(info) {
-  const tracer = encoderOf('tracer');
-  if (document.activeElement !== $('#tracerSource')) $('#tracerSource').value = info.source;
+  programsInfo = info;
+  const tracer = encoderOf(prefs.build);
+  $('#tracerName').textContent = [...$('#buildKind').children].find(b => b.dataset.v === prefs.build).textContent;
+  if (document.activeElement !== $('#tracerSource')) $('#tracerSource').value = info.sources[prefs.build];
   $('#tracerVersion').textContent = tracer ? tracer.version || 'built' : 'not built';
   $('#buildList').textContent = encoders.map(e => e.name + (e.version && !e.name.includes(e.version) ? ` ${e.version}` : '')).join(', ') || 'None yet.';
   $('#mpvBtn').hidden = !info.programs.mpv.found;
@@ -540,7 +579,7 @@ async function toggleMenu() {
 function rebuild() {
   const message = $('#buildMsg');
   message.hidden = false; message.className = 'msg'; message.textContent = 'Building… (up to a few minutes the first time)';
-  start('rebuild', [$('#tracerSource').value], async (_, error) => {
+  start('rebuild', [prefs.build, $('#tracerSource').value], async (_, error) => {
     message.className = 'msg' + (error ? ' error' : '');
     message.textContent = error || 'Built. Encode to use the new build.';
     await loadEncoders(); cards(); refresh();
@@ -564,6 +603,7 @@ function seg(id, key, after) {
 }
 const showMode = seg('#mode', 'mode', () => versus());
 const showMetric = seg('#metric', 'metric', () => chart());
+const showBuild = seg('#buildKind', 'build', () => { if (programsInfo) showPrograms(programsInfo); });
 const next = by => { if (regions.length) open((region + by + regions.length) % regions.length); };
 const encodeOrStop = () => { if (job) run('stop'); else encode(); };
 $('#openVideo').onclick = pick;
@@ -586,7 +626,7 @@ $('#addRegion').onclick = addRegion;
 $('#exportBtn').onclick = exportList;
 $('#encodersBtn').onclick = toggleMenu;
 $('#rebuildBtn').onclick = rebuild;
-$('#keepBtn').onclick = async () => { if (await run('keep', $('#keepName').value)) { $('#keepName').value = ''; await loadEncoders(); cards(); } };
+$('#keepBtn').onclick = async () => { if (await run('keep', prefs.build, $('#keepName').value)) { $('#keepName').value = ''; await loadEncoders(); cards(); } };
 $('#clearWork').onclick = async () => { const left = await run('clear_work'); if (left !== null) $('#space').textContent = `${(left / 2 ** 30).toFixed(2)} GB on the disk`; };
 document.addEventListener('pointerdown', e => { if (!$('#pop2').hidden && !e.target.closest('#pop2, #encodersBtn')) toggleMenu(); }, true);
 const frameAt = e => { const r = $('#chart').getBoundingClientRect(), left = +$('#chart').dataset.left; return (e.clientX - r.left - left) / (r.width - left - 4) * (clip.frames - 1); };
@@ -634,8 +674,9 @@ Bridge.on('files', paths => { if (paths.length) openVideo(paths[0]); });
 (async () => {
   const state = await run('state') || { settings: {}, initial: [] };
   Object.assign(prefs, state.settings);
+  prefs.use = prefs.use || [...new Set([...FAMILY, prefs.a, prefs.b])].filter(id => id !== ORIGINAL);
   if (!state.window) $('#openVideo').title = 'Start the app with a video, or open it in its window';
-  setSplit(prefs.split); showMode(); showMetric();
+  setSplit(prefs.split); showMode(); showMetric(); showBuild();
   await loadEncoders();
   cards(); list(); verdict(); chart();
   if (!encoders.length) toast('No encoders yet. Open the Encoders menu to add them.', true);

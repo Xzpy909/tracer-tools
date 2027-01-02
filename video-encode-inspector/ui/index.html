@@ -25,19 +25,20 @@
       </div>
     </div>
     <div class="tb-right">
-      <button id="encodersBtn" class="ghost" title="Rebuild av1-tracer, keep a build, or change the other programs">Encoders</button>
+      <button id="encodersBtn" class="ghost" title="Rebuild a tracer, keep a build, or change the other programs">Encoders</button>
     </div>
     <div id="pop2" class="pop" hidden>
-      <h2>av1-tracer</h2>
+      <h2>Tracers</h2>
+      <div class="seg" id="buildKind"><button data-v="tracer">av1-tracer</button><button data-v="r264">r264-tracer</button><button data-v="av2">av2-tracer</button></div>
       <p class="muted">A branch, a commit, or a folder on this computer.</p>
-      <div class="source-row"><span>av1-tracer</span><input id="tracerSource" type="text" spellcheck="false" aria-label="Source of av1-tracer"><span id="tracerVersion" class="mono"></span></div>
+      <div class="source-row"><span id="tracerName"></span><input id="tracerSource" type="text" spellcheck="false" aria-label="Source of the tracer"><span id="tracerVersion" class="mono"></span></div>
       <button id="rebuildBtn" class="primary">Rebuild</button>
       <p id="buildMsg" class="msg" hidden></p>
       <h2>Kept builds</h2>
-      <p class="muted">Keep the current build under a name, rebuild, and compare the two.</p>
+      <p class="muted">Keep the current build of this tracer under a name, rebuild, and compare the two.</p>
       <div class="keep-row"><input id="keepName" type="text" placeholder="Name, for example before-rdo" maxlength="40" aria-label="Name of the build"><button id="keepBtn">Keep</button></div>
-      <h2>aom and SVT-AV1</h2>
-      <p class="muted">Copy aomenc.exe and SvtAv1EncApp.exe into the encoders folder. To compare versions, add more with a name behind it, such as aomenc-3.13.exe.</p>
+      <h2>The others</h2>
+      <p class="muted">Copy aomenc.exe, SvtAv1EncApp.exe and svtav2.exe into the encoders folder. x264 comes with FFmpeg. To compare versions, add more with a name behind it, such as aomenc-3.13.exe.</p>
       <div id="buildList" class="mono"></div>
       <button id="encodersFolder" class="link">Open the encoders folder</button>
       <h2>Other programs</h2>
@@ -91,6 +92,7 @@
   </section>
 
   <aside id="panel">
+    <section id="useBox" aria-labelledby="useHead"><h2 id="useHead">Encode with</h2><div id="use"></div></section>
     <div class="scroll">
       <section class="card" id="sideA"></section>
       <div id="versus"><button id="swapBtn" title="Swap A and B (X)" aria-label="Swap A and B"><svg viewBox="0 0 24 24"><path d="m7 4-3 3 3 3"/><path d="M4 7h13"/><path d="m17 14 3 3-3 3"/><path d="M20 17H7"/></svg></button><span id="versusText" class="mono"></span></div>
@@ -100,13 +102,13 @@
       <div class="progress" hidden><i></i></div>
       <div class="row">
         <button id="splitBtn" class="square" title="Split view: A | B. Off: one at a time (Tab switches)" aria-label="Split view"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/></svg></button>
-        <div class="seg" id="rivals" title="Put this encoder on A and av1-tracer on B"></div>
+        <div class="seg" id="rivals" title="Put this encoder on A and its tracer on B"></div>
       </div>
       <div class="row">
-        <div class="seg" id="mode"><button data-v="size" title="Find the quality at which aom and SVT-AV1 have the size of av1-tracer's file">Match size</button><button data-v="score" title="Find the quality at which aom and SVT-AV1 have the score of av1-tracer">Match score</button><button data-v="set" title="Encode with the settings as they are">As set</button></div>
+        <div class="seg" id="mode"><button data-v="size" title="Find the quality at which the others have the size of the tracer's file, or of B's if no tracer is selected">Match size</button><button data-v="score" title="Find the quality at which the others have the score of the tracer, or of B if no tracer is selected">Match score</button><button data-v="set" title="Encode with the settings as they are">As set</button></div>
       </div>
       <div class="row">
-        <button id="encodeBtn" class="primary" title="Encode the clip with every encoder, score it, and find the regions">Encode <kbd>Ctrl+Enter</kbd></button>
+        <button id="encodeBtn" class="primary" title="Encode the clip with the ticked encoders and those on A and B, score it, and find the regions">Encode <kbd>Ctrl+Enter</kbd></button>
       </div>
     </div>
   </aside>
